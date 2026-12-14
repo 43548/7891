@@ -381,3 +381,48 @@ Tab_General:Toggle({
         end
     end
 })
+
+-- ==========================================
+-- 给主窗口加蓝色细边框（贴脚本最底部）
+-- ==========================================
+task.defer(function()
+    task.wait(0.5)
+
+    local function addStroke(frame)
+        if not frame or not frame:IsA("GuiObject") then return false end
+        local stroke = frame:FindFirstChild("JX_BlueBorder")
+        if not stroke then
+            stroke = Instance.new("UIStroke")
+            stroke.Name = "JX_BlueBorder"
+            stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            stroke.Parent = frame
+        end
+        stroke.Color = Color3.fromRGB(0, 170, 255)
+        stroke.Thickness = 1.5
+        stroke.Transparency = 0
+        return true
+    end
+
+    local done = false
+
+    -- 优先拿 WindUI 的主容器
+    pcall(function()
+        if Window and Window.UIElements then
+            local main = Window.UIElements.Main or Window.UIElements.MainContainer
+            if main then
+                done = addStroke(main)
+            end
+        end
+    end)
+
+    -- 兜底遍历 MyTestHub
+    if not done then
+        local root = (gethui and gethui()) or game:GetService("CoreGui")
+        local folder = root:FindFirstChild("MyTestHub") or root
+        for _, v in ipairs(folder:GetDescendants()) do
+            if v:IsA("Frame") and (v.Name == "Main" or v.Name == "MainFrame" or v.Name == "Window") then
+                if addStroke(v) then break end
+            end
+        end
+    end
+end)
