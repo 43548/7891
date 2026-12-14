@@ -32,14 +32,53 @@ do
     end
     Library = res
 end
+-- ============================================================
+-- 下载并转换背景图
+-- ============================================================
+local BG_URL = "https://raw.githubusercontent.com/ylt410/Liquid-glass-script/refs/heads/main/E7B068E4-0859-420F-A6B1-AF519C804C39.png"
 
--- 创建窗口
+local function ResolveBg(url)
+    if not url or url == "" then return nil end
+    if string.find(url, "rbxassetid://") or string.find(url, "rbxasset://") then
+        return url
+    end
+    if string.find(url, "http") then
+        local ok, body = pcall(function()
+            return game:HttpGet(url)
+        end)
+        if ok and type(body) == "string" and #body > 0 then
+            local name = "jx_bg.png"
+            local wrote = pcall(function()
+                writefile(name, body)
+            end)
+            if wrote then
+                local ok2, asset = pcall(function()
+                    return getcustomasset(name)
+                end)
+                if ok2 and asset then
+                    return asset
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local BG_ASSET = ResolveBg(BG_URL)
+
+-- ============================================================
+-- 创建窗口（带背景图）
+-- ============================================================
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
     ["Title"] = "JX脚本",
     ["Author"] = "作者：无解",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
+
+    -- 背景图
+    ["Background"] = BG_ASSET,
+    BackgroundImageTransparency = 0.25, -- 0=不透明，1=全透明
 })
 
 -- 安全取滑块数值
