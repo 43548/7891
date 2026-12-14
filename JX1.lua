@@ -26,13 +26,13 @@ local Window = Library:CreateWindow({
 -------------------------------------------------------------------------
 -- Tab: 公告 (Announcements)
 -------------------------------------------------------------------------
-local Tab_Announcements = Window:Tab({
+local Tab_Notice = Window:Tab({
     ["Locked"] = false,
     ["Title"] = "公告",
     ["Icon"] = "rbxassetid://7734068321",
 })
 
-Tab_Announcements:Section({
+Tab_Notice:Section({
     TextSize = 17,
     ["Title"] = "QQ群772490407",
     TextXAlignment = "Left",
