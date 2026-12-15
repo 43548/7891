@@ -333,7 +333,7 @@ local Tab_Announcements = Window:Tab({
 
 Tab_Announcements:Section({
     TextSize = 17,
-    ["Title"] = "QQ群772490407 本脚本是免费的 请勿倒卖😡",
+    ["Title"] = "QQ群772490407",
     TextXAlignment = "Left",
 })
 
@@ -562,8 +562,7 @@ Tab_General:Toggle({
                                     distanceNum = math.floor((lpRoot.Position - hrp.Position).Magnitude)
                                 end
                                 d.Distance.Text = "[" .. distanceNum .. "m]"
-                                d.Distance.Position = Vector2.new(headScreen.X, headScre                                d.Distance.Text = "[" .. distanceNum .. "m]"
-                                d.Distance.Position = Vector2.new(headScreen.X, headScreen.Y - 3)
+                                d.Distance.Position = Vector2.new(headScreen.X, headScre                                d.Distance.Position = Vector2.new(headScreen.X, headScreen.Y - 3)
                                 d.Distance.Visible = true
                             else
                                 d.Box.Visible = false
