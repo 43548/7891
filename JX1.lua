@@ -5,7 +5,6 @@ local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
-local TextService = game:GetService("TextService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -70,7 +69,7 @@ local BG_ASSET = ResolveBg(BG_URL)
 warn("[JX] BG_ASSET =", tostring(BG_ASSET))
 
 -- ============================================================
--- 创建窗口
+-- 创建窗口（原生 User 信息卡）
 -- ============================================================
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
@@ -79,6 +78,16 @@ local Window = Library:CreateWindow({
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
     BackgroundImageTransparency = 0.25,
+    User = {
+        Enabled = true,
+        Anonymous = false,
+        Callback = function()
+            local player = game.Players.LocalPlayer
+            print("用户名: " .. player.Name)
+            print("显示名: " .. player.DisplayName)
+            print("用户ID: " .. player.UserId)
+        end
+    }
 })
 
 local function FindMainContainer()
@@ -99,8 +108,8 @@ local function FindMainContainer()
     return container
 end
 
--- 底图
-task.spawn(function()
+-- 底图（独立线程，失败不影响主脚本）
+pcall(task.spawn, function()
     task.wait(0.3)
     if not BG_ASSET then return end
     local container = FindMainContainer()
@@ -121,183 +130,6 @@ task.spawn(function()
             desc.ZIndex = math.max(desc.ZIndex, 1)
         end
     end
-end)
-
--- ============================================================
--- 标题栏脚本名右侧：诞生于2026.12.3 蓝色胶囊
--- 左下角：个人信息卡
--- ============================================================
-task.spawn(function()
-    task.wait(0.5)
-    local main = FindMainContainer()
-    if not main then
-        warn("[JX] 找不到主窗口容器")
-        return
-    end
-
-    local titleLabel = nil
-    local bestTop = math.huge
-    for _, v in ipairs(main:GetDescendants()) do
-        if v:IsA("TextLabel") then
-            local txt = v.Text or ""
-            if string.find(txt, "JX脚本", 1, true) then
-                local topY = v.AbsolutePosition.Y
-                if topY < bestTop then
-                    bestTop = topY
-                    titleLabel = v
-                end
-            end
-        end
-    end
-
-    if titleLabel and titleLabel.Parent then
-        local host = titleLabel.Parent
-        local old = host:FindFirstChild("JX_BirthBadge")
-        if old then old:Destroy() end
-
-        local textW = titleLabel.TextBounds.X
-        if not textW or textW <= 0 then
-            local okSize, size = pcall(function()
-                return TextService:GetTextSize(
-                    titleLabel.Text,
-                    titleLabel.TextSize,
-                    titleLabel.Font,
-                    Vector2.new(10000, 10000)
-                )
-            end)
-            textW = okSize and size.X or 64
-        end
-
-        local badgeTextStr = "诞生于2026.12.3"
-        local badgeH = 22
-        local badgeW = math.floor(textW) + 46
-
-        local badge = Instance.new("Frame")
-        badge.Name = "JX_BirthBadge"
-        badge.BackgroundColor3 = Color3.fromRGB(64, 102, 215)
-        badge.BackgroundTransparency = 0
-        badge.BorderSizePixel = 0
-        badge.Size = UDim2.new(0, badgeW, 0, badgeH)
-        badge.ZIndex = (titleLabel.ZIndex or 1) + 5
-        badge.ClipsDescendants = false
-
-        local corner = Instance.new("UICorner")
-        corner.CornerRadius = UDim.new(1, 0)
-        corner.Parent = badge
-
-        local iconFrame = Instance.new("Frame")
-        iconFrame.Name = "CalIcon"
-        iconFrame.BackgroundTransparency = 1
-        iconFrame.Size = UDim2.new(0, 12, 0, 12)
-        iconFrame.AnchorPoint = Vector2.new(0, 0.5)
-        iconFrame.Position = UDim2.new(0, 10, 0.5, 0)
-        iconFrame.ZIndex = badge.ZIndex + 1
-        iconFrame.Parent = badge
-
-        local iconStroke = Instance.new("UIStroke")
-        iconStroke.Color = Color3.fromRGB(255, 255, 255)
-        iconStroke.Thickness = 1.2
-        iconStroke.Parent = iconFrame
-
-        local iconCorner = Instance.new("UICorner")
-        iconCorner.CornerRadius = UDim.new(0, 2)
-        iconCorner.Parent = iconFrame
-
-        local iconBar = Instance.new("Frame")
-        iconBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        iconBar.BorderSizePixel = 0
-        iconBar.Size = UDim2.new(1, 0, 0, 2)
-        iconBar.Position = UDim2.new(0, 0, 0, 3)
-        iconBar.ZIndex = badge.ZIndex + 2
-        iconBar.Parent = iconFrame
-
-        local dateText = Instance.new("TextLabel")
-        dateText.Name = "Text"
-        dateText.BackgroundTransparency = 1
-        dateText.Size = UDim2.new(1, -28, 1, 0)
-        dateText.Position = UDim2.new(0, 26, 0, 0)
-        dateText.Font = Enum.Font.GothamBold
-        dateText.TextSize = 11
-        dateText.TextColor3 = Color3.fromRGB(255, 255, 255)
-        dateText.TextXAlignment = Enum.TextXAlignment.Left
-        dateText.Text = badgeTextStr
-        dateText.ZIndex = badge.ZIndex + 1
-        dateText.Parent = badge
-
-        local hostList = host:FindFirstChildOfClass("UIListLayout")
-        if hostList then
-            badge.LayoutOrder = (titleLabel.LayoutOrder or 0) + 1
-            badge.Parent = host
-        else
-            badge.Parent = host
-            local relX = (titleLabel.AbsolutePosition.X - host.AbsolutePosition.X)
-                + textW + 10
-            local relY = (titleLabel.AbsolutePosition.Y - host.AbsolutePosition.Y)
-                + (titleLabel.AbsoluteSize.Y - badgeH) / 2
-            badge.Position = UDim2.new(0, relX, 0, relY)
-        end
-    else
-        warn("[JX] 未定位到标题栏脚本名标签")
-    end
-
-    local oldCard = main:FindFirstChild("JX_ProfileCard")
-    if oldCard then oldCard:Destroy() end
-
-    local profile = Instance.new("Frame")
-    profile.Name = "JX_ProfileCard"
-    profile.BackgroundColor3 = Color3.fromRGB(24, 27, 34)
-    profile.BackgroundTransparency = 0.15
-    profile.BorderSizePixel = 0
-    profile.Size = UDim2.new(0, 178, 0, 48)
-    profile.AnchorPoint = Vector2.new(0, 1)
-    profile.Position = UDim2.new(0, 12, 1, -14)
-    profile.ZIndex = 100
-    profile.Parent = main
-
-    local pCorner = Instance.new("UICorner")
-    pCorner.CornerRadius = UDim.new(0, 10)
-    pCorner.Parent = profile
-
-    local avatar = Instance.new("ImageLabel")
-    avatar.Name = "Avatar"
-    avatar.BackgroundColor3 = Color3.fromRGB(48, 52, 62)
-    avatar.BorderSizePixel = 0
-    avatar.Image = "rbxassetid://7734068321"
-    avatar.Size = UDim2.new(0, 36, 0, 36)
-    avatar.AnchorPoint = Vector2.new(0, 0.5)
-    avatar.Position = UDim2.new(0, 6, 0.5, 0)
-    avatar.ZIndex = 101
-    avatar.Parent = profile
-
-    local aCorner = Instance.new("UICorner")
-    aCorner.CornerRadius = UDim.new(1, 0)
-    aCorner.Parent = avatar
-
-    local nameLabel = Instance.new("TextLabel")
-    nameLabel.Name = "Name"
-    nameLabel.BackgroundTransparency = 1
-    nameLabel.Size = UDim2.new(1, -52, 0, 19)
-    nameLabel.Position = UDim2.new(0, 48, 0, 5)
-    nameLabel.Font = Enum.Font.GothamBold
-    nameLabel.TextSize = 13
-    nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-    nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-    nameLabel.Text = "无解"
-    nameLabel.ZIndex = 101
-    nameLabel.Parent = profile
-
-    local subLabel = Instance.new("TextLabel")
-    subLabel.Name = "Sub"
-    subLabel.BackgroundTransparency = 1
-    subLabel.Size = UDim2.new(1, -52, 0, 16)
-    subLabel.Position = UDim2.new(0, 48, 0, 25)
-    subLabel.Font = Enum.Font.Gotham
-    subLabel.TextSize = 11
-    subLabel.TextColor3 = Color3.fromRGB(165, 170, 180)
-    subLabel.TextXAlignment = Enum.TextXAlignment.Left
-    subLabel.Text = "JX脚本"
-    subLabel.ZIndex = 101
-    subLabel.Parent = profile
 end)
 
 local function ToNumber(Value, Default)
@@ -559,7 +391,7 @@ Tab_General:Toggle({
                                 d.Distance.Position = Vector2.new(headScreen.X, headScreen.Y - 3)
                                 d.Distance.Visible = true
                             else
-                                d.Box.Visib                                d.Box.Visible = false
+                                d.Box.Visible = false
                                 d.Name.Visible = false
                                 d.Distance.Visible = false
                             end
@@ -662,7 +494,7 @@ Tab_Other:Button({
 })
 
 -- 蓝色边框
-task.spawn(function()
+pcall(task.spawn, function()
     task.wait(0.8)
     local main = FindMainContainer()
     if main then
