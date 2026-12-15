@@ -34,7 +34,7 @@ do
 end
 
 -- ============================================================
--- 背景图
+-- 背景图解析
 -- ============================================================
 local BG_URL = "https://raw.githubusercontent.com/ylt410/Liquid-glass-script/refs/heads/main/E7B068E4-0859-420F-A6B1-AF519C804C39.png"
 
@@ -69,7 +69,7 @@ local BG_ASSET = ResolveBg(BG_URL)
 warn("[JX] BG_ASSET =", tostring(BG_ASSET))
 
 -- ============================================================
--- 创建窗口（原生 User 信息卡）
+-- 创建窗口（同时传 Background + 原生 User 信息）
 -- ============================================================
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
@@ -77,6 +77,7 @@ local Window = Library:CreateWindow({
     ["Author"] = "作者：无解",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
+    ["Background"] = BG_ASSET,
     BackgroundImageTransparency = 0.25,
     User = {
         Enabled = true,
@@ -108,17 +109,35 @@ local function FindMainContainer()
     return container
 end
 
--- 底图（独立线程，失败不影响主脚本）
-pcall(task.spawn, function()
-    task.wait(0.3)
-    if not BG_ASSET then return end
-    local container = FindMainContainer()
-    if not container then return end
+-- ============================================================
+-- 底图手动兜底：轮询容器，插入最底层并降低不透明面板遮挡
+-- ============================================================
+task.spawn(function()
+    if not BG_ASSET then
+        warn("[JX] BG_ASSET 为 nil，底图未插入")
+        return
+    end
+
+    local container = nil
+    for i = 1, 40 do
+        container = FindMainContainer()
+        if container then break end
+        task.wait(0.1)
+    end
+    if not container then
+        warn("[JX] 找不到窗口容器，底图未插入")
+        return
+    end
+
+    if container:FindFirstChild("JX_Background") then
+        return
+    end
 
     local bg = Instance.new("ImageLabel")
     bg.Name = "JX_Background"
     bg.Image = BG_ASSET
     bg.BackgroundTransparency = 1
+    bg.ImageTransparency = 0
     bg.Size = UDim2.fromScale(1, 1)
     bg.Position = UDim2.fromScale(0, 0)
     bg.ZIndex = 0
@@ -127,7 +146,18 @@ pcall(task.spawn, function()
 
     for _, desc in ipairs(container:GetDescendants()) do
         if desc ~= bg and desc:IsA("GuiObject") then
-            desc.ZIndex = math.max(desc.ZIndex, 1)
+            if desc.ZIndex < 1 then
+                desc.ZIndex = 1
+            end
+            if desc:IsA("Frame") or desc:IsA("CanvasGroup") then
+                local s = desc.AbsoluteSize
+                local m = container.AbsoluteSize
+                if m.X > 0 and m.Y > 0 and s.X > m.X * 0.35 and s.Y > m.Y * 0.35 then
+                    if desc.BackgroundTransparency < 0.2 then
+                        desc.BackgroundTransparency = 0.25
+                    end
+                end
+            end
         end
     end
 end)
@@ -494,14 +524,17 @@ Tab_Other:Button({
 })
 
 -- 蓝色边框
-pcall(task.spawn, function()
-    task.wait(0.8)
-    local main = FindMainContainer()
-    if main then
-        local stroke = Instance.new("UIStroke")
-        stroke.Name = "JX_BlueBorder"
-        stroke.Color = Color3.fromRGB(0, 170, 255)
-        stroke.Thickness = 1.5
-        stroke.Parent = main
+task.spawn(function()
+    for i = 1, 30 do
+        task.wait(0.1)
+        local main = FindMainContainer()
+        if main then
+            local stroke = Instance.new("UIStroke")
+            stroke.Name = "JX_BlueBorder"
+            stroke.Color = Color3.fromRGB(0, 170, 255)
+            stroke.Thickness = 1.5
+            stroke.Parent = main
+            break
+        end
     end
 end)
