@@ -32,6 +32,7 @@ do
     end
     Library = res
 end
+
 -- ============================================================
 -- 下载并转换背景图
 -- ============================================================
@@ -383,31 +384,39 @@ Tab_General:Toggle({
 -------------------------------------------------------------------------
 -- Tab: 其他 (Other)
 -------------------------------------------------------------------------
+local Tab_Other = Window:Tab({
+    ["Locked"] = false,
+    ["Title"] = " 其他",
+})
+
 Tab_Other:Button({
     ["Title"] = "老外撸管脚本r6",
     ["Desc"] = "撸管",
     ["Callback"] = function()
+        loadstring(game:HttpGet("https://pastefy.app/YZoglOyJ/raw"))()
+    end
+})
 
- Tab_Other:Button({
+Tab_Other:Button({
     ["Title"] = "老外撸管脚本r15",
     ["Desc"] = "撸管",
     ["Callback"] = function()
         loadstring(game:HttpGet("https://pastefy.app/YZoglOyJ/raw"))()
     end
 })
-            
+
 -- FPS 显示逻辑
 Tab_Other:Button({
     ["Title"] = "帧率显示",
     ["Desc"] = "显示",
     ["Callback"] = function()
         if LocalPlayer.PlayerGui:FindFirstChild("FPSGui") then return end
-        
+
         local ScreenGui = Instance.new("ScreenGui")
         ScreenGui.Name = "FPSGui"
         ScreenGui.ResetOnSpawn = false
         ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-        
+
         local TextLabel = Instance.new("TextLabel")
         TextLabel.Name = "FPSLabel"
         TextLabel.Size = UDim2.new(0, 100, 0, 50)
@@ -418,9 +427,9 @@ Tab_Other:Button({
         TextLabel.TextSize = 20
         TextLabel.TextColor3 = Color3.new(1, 1, 1)
         TextLabel.Parent = ScreenGui
-        
+
         ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
-        
+
         RunService.RenderStepped:Connect(function()
             local fps = math.floor(1 / RunService.RenderStepped:Wait())
             TextLabel.Text = "帧率: " .. fps
@@ -428,7 +437,7 @@ Tab_Other:Button({
     end
 })
 
- -- 时间显示逻辑
+-- 时间显示逻辑
 Tab_Other:Button({
     ["Title"] = "时间显示",
     ["Desc"] = "显示",
@@ -439,7 +448,7 @@ Tab_Other:Button({
         ScreenGui.Name = "LBLG"
         ScreenGui.Parent = game.CoreGui
         ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-        
+
         local TextLabel = Instance.new("TextLabel")
         TextLabel.Name = "LBL"
         TextLabel.Parent = ScreenGui
@@ -453,9 +462,8 @@ Tab_Other:Button({
         TextLabel.TextScaled = true
         TextLabel.TextSize = 14
         TextLabel.TextWrapped = true
-        
+
         RunService.Heartbeat:Connect(function()
-            -- 这里使用 os.date 格式化时间，修复原始逻辑的复杂时间戳计算
             local currentTime = os.date("%H时%M分%S秒")
             TextLabel.Text = "北京时间:" .. currentTime
         end)
