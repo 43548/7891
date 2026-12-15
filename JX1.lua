@@ -135,7 +135,6 @@ task.spawn(function()
         return
     end
 
-    -- 1. 定位标题栏里的脚本名 TextLabel（左上角皇冠右侧）
     local titleLabel = nil
     local bestTop = math.huge
     for _, v in ipairs(main:GetDescendants()) do
@@ -156,7 +155,6 @@ task.spawn(function()
         local old = host:FindFirstChild("JX_BirthBadge")
         if old then old:Destroy() end
 
-        -- 测量真实文字宽度，避免固定宽度 TextLabel 把胶囊推远
         local textW = titleLabel.TextBounds.X
         if not textW or textW <= 0 then
             local okSize, size = pcall(function()
@@ -187,7 +185,6 @@ task.spawn(function()
         corner.CornerRadius = UDim.new(1, 0)
         corner.Parent = badge
 
-        -- 日历小图标
         local iconFrame = Instance.new("Frame")
         iconFrame.Name = "CalIcon"
         iconFrame.BackgroundTransparency = 1
@@ -214,7 +211,6 @@ task.spawn(function()
         iconBar.ZIndex = badge.ZIndex + 2
         iconBar.Parent = iconFrame
 
-        -- 文字
         local dateText = Instance.new("TextLabel")
         dateText.Name = "Text"
         dateText.BackgroundTransparency = 1
@@ -244,7 +240,6 @@ task.spawn(function()
         warn("[JX] 未定位到标题栏脚本名标签")
     end
 
-    -- 2. 左下角个人信息卡
     local oldCard = main:FindFirstChild("JX_ProfileCard")
     if oldCard then oldCard:Destroy() end
 
@@ -305,7 +300,6 @@ task.spawn(function()
     subLabel.Parent = profile
 end)
 
--- 安全取滑块数值
 local function ToNumber(Value, Default)
     if type(Value) == "number" then
         return Value
@@ -562,10 +556,10 @@ Tab_General:Toggle({
                                     distanceNum = math.floor((lpRoot.Position - hrp.Position).Magnitude)
                                 end
                                 d.Distance.Text = "[" .. distanceNum .. "m]"
-                                d.Distance.Position = Vector2.new(headScreen.X, headScre                                d.Distance.Position = Vector2.new(headScreen.X, headScreen.Y - 3)
+                                d.Distance.Position = Vector2.new(headScreen.X, headScreen.Y - 3)
                                 d.Distance.Visible = true
                             else
-                                d.Box.Visible = false
+                                d.Box.Visib                                d.Box.Visible = false
                                 d.Name.Visible = false
                                 d.Distance.Visible = false
                             end
