@@ -227,7 +227,7 @@ local Tab_Info = Window:Tab({
 })
 
 Tab_Info:Paragraph({
-    ["Title"] = "语言：中文\n\n作者：无解\n帮助者：Deepseek",
+    ["Title"] = "语言：中文\n作者：无解\n帮助者：Deepseek",
 })
 
 -------------------------------------------------------------------------
@@ -352,7 +352,7 @@ Tab_General:Toggle({
 -- 3. 快速奔跑（可调速度 + 开关，Heartbeat + TranslateBy 逻辑）
 Tab_General:Input({
     ["Title"] = "设置快速奔跑",
-    ["Placeholder"] = "输入快速奔跑速度（默认3）",
+    ["Placeholder"] = "输入快速奔跑速度（默认80）",
     ["Value"] = InputState.FastRun,
     ["Callback"] = function(Value)
         InputState.FastRun = tostring(Value or "")
@@ -371,7 +371,7 @@ Tab_General:Toggle({
                 if char then
                     local hum = char:FindFirstChildOfClass("Humanoid")
                     if hum and hum.Parent and hum.MoveDirection.Magnitude > 0 then
-                        local speed = ToNumber(InputState.FastRun, 3)
+                        local speed = ToNumber(InputState.FastRun, 80)
                         pcall(function()
                             char:TranslateBy(hum.MoveDirection * speed / 0.5)
                         end)
