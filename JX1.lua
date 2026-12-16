@@ -7,7 +7,6 @@ local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
 local StarterGui = game:GetService("StarterGui")
-local SoundService = game:GetService("SoundService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -34,29 +33,6 @@ do
         return
     end
     Library = res
-end
-
--- ============================================================
--- 音效系统
--- ============================================================
-local SfxEnabled = true
-local lastSfxTime = 0
-
-local ClickSound = Instance.new("Sound")
-ClickSound.Name = "JX_ClickSound"
-ClickSound.SoundId = "rbxassetid://118192325368354"
-ClickSound.Volume = 0.6
-ClickSound.Looped = false
-ClickSound.Parent = SoundService
-
-local function PlaySfx()
-    if not SfxEnabled then return end
-    local now = os.clock()
-    if now - lastSfxTime < 0.05 then return end
-    lastSfxTime = now
-    pcall(function()
-        SoundService:PlayLocalSound(ClickSound)
-    end)
 end
 
 -- ============================================================
@@ -194,39 +170,6 @@ task.spawn(function()
     end
 end)
 
--- 全局按钮点击音效绑定
-task.spawn(function()
-    local container = nil
-    for i = 1, 40 do
-        container = FindMainContainer()
-        if container then break end
-        task.wait(0.1)
-    end
-    if not container then return end
-
-    local hooked = {}
-    local function HookButton(obj)
-        if not obj:IsA("GuiButton") then return end
-        if hooked[obj] then return end
-        hooked[obj] = true
-        obj.MouseButton1Click:Connect(function()
-            PlaySfx()
-        end)
-    end
-
-    for _, desc in ipairs(container:GetDescendants()) do
-        HookButton(desc)
-    end
-
-    container.DescendantAdded:Connect(function(desc)
-        task.defer(function()
-            if desc and desc.Parent then
-                HookButton(desc)
-            end
-        end)
-    end)
-end)
-
 local function ToNumber(Value, Default)
     local n = tonumber(Value)
     if type(Value) == "number" then
@@ -301,7 +244,6 @@ Tab_Announcements:Button({
     ["Callback"] = function()
         CopyText("772490407")
         NotifyCopySuccess("QQ群 772490407 已复制")
-        PlaySfx()
     end
 })
 
@@ -311,7 +253,6 @@ Tab_Announcements:Button({
     ["Callback"] = function()
         CopyText("1814947817")
         NotifyCopySuccess("作者号码 1814947817 已复制")
-        PlaySfx()
     end
 })
 
@@ -361,7 +302,6 @@ Tab_General:Toggle({
     ["Title"] = "开启速度设置",
     ["Desc"] = "开/关行走速度",
     ["Callback"] = function(Enabled)
-        PlaySfx()
         ToggleState.Speed = Enabled
         local hum = GetHumanoid()
         if hum then
@@ -395,7 +335,6 @@ Tab_General:Toggle({
     ["Title"] = "开启跳跃设置",
     ["Desc"] = "开/关跳跃力",
     ["Callback"] = function(Enabled)
-        PlaySfx()
         ToggleState.Jump = Enabled
         local hum = GetHumanoid()
         if hum then
@@ -413,7 +352,7 @@ Tab_General:Toggle({
 -- 3. 快速奔跑（可调速度 + 开关，Heartbeat + TranslateBy 逻辑）
 Tab_General:Input({
     ["Title"] = "设置快速奔跑",
-    ["Placeholder"] = "输入快速奔跑速度（默认80）",
+    ["Placeholder"] = "输入快速奔跑速度（默认3）",
     ["Value"] = InputState.FastRun,
     ["Callback"] = function(Value)
         InputState.FastRun = tostring(Value or "")
@@ -424,7 +363,6 @@ Tab_General:Toggle({
     ["Title"] = "开启快速奔跑(开/关)",
     ["Desc"] = "移动时持续加速",
     ["Callback"] = function(Enabled)
-        PlaySfx()
         ToggleState.FastRun = Enabled
         if Enabled == true then
             if _G.__fastRunConn then _G.__fastRunConn:Disconnect() end
@@ -433,7 +371,7 @@ Tab_General:Toggle({
                 if char then
                     local hum = char:FindFirstChildOfClass("Humanoid")
                     if hum and hum.Parent and hum.MoveDirection.Magnitude > 0 then
-                        local speed = ToNumber(InputState.FastRun, 80)
+                        local speed = ToNumber(InputState.FastRun, 3)
                         pcall(function()
                             char:TranslateBy(hum.MoveDirection * speed / 0.5)
                         end)
@@ -474,7 +412,6 @@ Tab_General:Toggle({
     ["Title"] = "开启头部大小",
     ["Desc"] = "开/关头部尺寸修改",
     ["Callback"] = function(Enabled)
-        PlaySfx()
         ToggleState.Head = Enabled
         local headSize = Enabled and math.clamp(ToNumber(InputState.Head, 1), 0.5, 100) or 1
         local char = LocalPlayer.Character
@@ -505,7 +442,6 @@ Tab_General:Toggle({
     ["Title"] = "开启重力设置",
     ["Desc"] = "开/关重力修改",
     ["Callback"] = function(Enabled)
-        PlaySfx()
         ToggleState.Gravity = Enabled
         if Enabled then
             Workspace.Gravity = math.clamp(ToNumber(InputState.Gravity, 196.2), 0, 196.2)
@@ -535,7 +471,6 @@ Tab_General:Toggle({
     ["Title"] = "开启超广角设置",
     ["Desc"] = "开/关视野FOV修改",
     ["Callback"] = function(Enabled)
-        PlaySfx()
         ToggleState.FOV = Enabled
         local cam = GetCamera()
         if cam then
@@ -548,24 +483,7 @@ Tab_General:Toggle({
     end
 })
 
--- 7. 音效开关
-Tab_General:Toggle({
-    ["Title"] = "开启音效",
-    ["Desc"] = "开/关界面与按钮提示音",
-    ["Value"] = true,
-    ["Callback"] = function(Enabled)
-        SfxEnabled = Enabled
-        if Enabled then
-            PlaySfx()
-        else
-            pcall(function()
-                ClickSound:Stop()
-            end)
-        end
-    end
-})
-
--- 8. 夜视
+-- 7. 夜视
 local NightVisionState = {
     Originals = nil,
     Effect = nil,
@@ -575,7 +493,6 @@ Tab_General:Toggle({
     ["Title"] = "夜视",
     ["Desc"] = "提亮场景亮度",
     ["Callback"] = function(Value)
-        PlaySfx()
         if Value then
             if not NightVisionState.Originals then
                 NightVisionState.Originals = {
@@ -621,12 +538,11 @@ Tab_General:Toggle({
     end
 })
 
--- 9. 穿墙
+-- 8. 穿墙
 Tab_General:Toggle({
     ["Title"] = "穿墙",
     ["Desc"] = "穿墙",
     ["Callback"] = function(Value)
-        PlaySfx()
         if Value then
             if _G.__noclipConn then _G.__noclipConn:Disconnect() end
             _G.__noclipConn = RunService.Stepped:Connect(function()
@@ -651,12 +567,11 @@ Tab_General:Toggle({
     end
 })
 
--- 10. 无限跳
+-- 9. 无限跳
 Tab_General:Toggle({
     ["Title"] = "无限跳",
     ["Desc"] = "无限跳",
     ["Callback"] = function(Value)
-        PlaySfx()
         if Value then
             if _G.__infJumpConn then _G.__infJumpConn:Disconnect() end
             _G.__infJumpConn = UserInputService.JumpRequest:Connect(function()
@@ -674,16 +589,15 @@ Tab_General:Toggle({
     end
 })
 
--- 11. 透视
+-- 10. 透视
 Tab_General:Toggle({
     ["Title"] = "透视",
     ["Desc"] = "方框+名称+距离+高亮",
     ["Callback"] = function(Value)
-        PlaySfx()
         local espColor = Color3.fromRGB(0, 255, 0)
 
         local function ClearESP()
-            if _G.__e            if _G.__espConn then
+            if _G.__espConn then
                 _G.__espConn:Disconnect()
                 _G.__espConn = nil
             end
@@ -725,8 +639,7 @@ Tab_General:Toggle({
                                 local box = Drawing.new("Square")
                                 box.Thickness = 1.5
                                 box.Color = espColor
-                                box.Filled = false
-                                box.Transparency = 1
+                                box.Filled = false                                box.Transparency = 1
 
                                 local nameText = Drawing.new("Text")
                                 nameText.Size = 16
@@ -825,7 +738,6 @@ Tab_Other:Button({
     ["Title"] = "老外撸管脚本r6",
     ["Desc"] = "撸管",
     ["Callback"] = function()
-        PlaySfx()
         loadstring(game:HttpGet("https://pastefy.app/YZoglOyJ/raw"))()
     end
 })
@@ -834,7 +746,6 @@ Tab_Other:Button({
     ["Title"] = "老外撸管脚本r15",
     ["Desc"] = "撸管",
     ["Callback"] = function()
-        PlaySfx()
         loadstring(game:HttpGet("https://pastefy.app/YZoglOyJ/raw"))()
     end
 })
@@ -843,7 +754,6 @@ Tab_Other:Button({
     ["Title"] = "帧率显示",
     ["Desc"] = "显示",
     ["Callback"] = function()
-        PlaySfx()
         if LocalPlayer.PlayerGui:FindFirstChild("FPSGui") then return end
         local ScreenGui = Instance.new("ScreenGui")
         ScreenGui.Name = "FPSGui"
@@ -871,7 +781,6 @@ Tab_Other:Button({
     ["Title"] = "时间显示",
     ["Desc"] = "显示",
     ["Callback"] = function()
-        PlaySfx()
         if game.CoreGui:FindFirstChild("LBLG") then return end
         local ScreenGui = Instance.new("ScreenGui")
         ScreenGui.Name = "LBLG"
