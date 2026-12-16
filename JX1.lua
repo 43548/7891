@@ -1,6 +1,7 @@
 -- 基础服务定义
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
@@ -69,7 +70,7 @@ local BG_ASSET = ResolveBg(BG_URL)
 warn("[JX] BG_ASSET =", tostring(BG_ASSET))
 
 -- ============================================================
--- 创建窗口（同时传 Background + 原生 User 信息）
+-- 创建窗口（Background + 原生 User 信息）
 -- ============================================================
 local Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
@@ -110,7 +111,7 @@ local function FindMainContainer()
 end
 
 -- ============================================================
--- 底图手动兜底：轮询容器，插入最底层并降低不透明面板遮挡
+-- 底图手动兜底：轮询容器，插入最底层并圆角裁剪
 -- ============================================================
 task.spawn(function()
     if not BG_ASSET then
@@ -142,7 +143,13 @@ task.spawn(function()
     bg.Position = UDim2.fromScale(0, 0)
     bg.ZIndex = 0
     bg.ScaleType = Enum.ScaleType.Crop
+    bg.ClipsDescendants = true
     bg.Parent = container
+
+    local bgCorner = Instance.new("UICorner")
+    local mainCorner = container:FindFirstChildOfClass("UICorner")
+    bgCorner.CornerRadius = mainCorner and mainCorner.CornerRadius or UDim.new(0, 10)
+    bgCorner.Parent = bg
 
     for _, desc in ipairs(container:GetDescendants()) do
         if desc ~= bg and desc:IsA("GuiObject") then
@@ -163,13 +170,18 @@ task.spawn(function()
 end)
 
 local function ToNumber(Value, Default)
+    local n = tonumber(Value)
     if type(Value) == "number" then
         return Value
     elseif type(Value) == "table" then
         local v = Value.Value or Value[1]
         if type(v) == "number" then
             return v
+        elseif type(v) == "string" and tonumber(v) then
+            return tonumber(v)
         end
+    elseif n then
+        return n
     end
     return Default
 end
@@ -177,6 +189,13 @@ end
 local function GetHumanoid()
     local char = LocalPlayer.Character
     return char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function CopyText(text)
+    local fn = setclipboard or toclipboard
+    if fn then
+        pcall(fn, text)
+    end
 end
 
 -------------------------------------------------------------------------
@@ -187,12 +206,8 @@ local Tab_Info = Window:Tab({
     ["Title"] = " 简介",
 })
 
-Tab_Info:Section({
-    ["Title"] = "语言：中文",
-})
-
-Tab_Info:Section({
-    ["Title"] = "作者：无解\n帮助者：Deepseek",
+Tab_Info:Paragraph({
+    ["Title"] = "语言：中文\n\n作者：无解\n帮助者：Deepseek",
 })
 
 -------------------------------------------------------------------------
@@ -203,10 +218,20 @@ local Tab_Announcements = Window:Tab({
     ["Title"] = " 公告",
 })
 
-Tab_Announcements:Section({
-    TextSize = 17,
-    ["Title"] = "QQ群772490407",
-    TextXAlignment = "Left",
+Tab_Announcements:Button({
+    ["Title"] = "复制QQ群",
+    ["Desc"] = "772490407",
+    ["Callback"] = function()
+        CopyText("772490407")
+    end
+})
+
+Tab_Announcements:Button({
+    ["Title"] = "复制作者",
+    ["Desc"] = "1814947817",
+    ["Callback"] = function()
+        CopyText("1814947817")
+    end
 })
 
 -------------------------------------------------------------------------
@@ -217,67 +242,236 @@ local Tab_General = Window:Tab({
     ["Title"] = " 通用",
 })
 
-Tab_General:Slider({
-    ["Title"] = "速度设置",
-    ["Step"] = 1,
-    ["Value"] = { Min = 16, Default = 16, Max = 1000 },
-    ["Callback"] = function(Value)
-        local speed = ToNumber(Value, 16)
-        local hum = GetHumanoid()
-        if hum then hum.WalkSpeed = speed end
-    end
-})
+local InputState = {
+    Speed = "16",
+    Jump = "50",
+    FastRun = "80",
+    Head = "1",
+    Gravity = "196.2",
+    FOV = "70",
+}
 
-Tab_General:Slider({
-    ["Title"] = "跳跃设置",
-    ["Step"] = 1,
-    ["Value"] = { Min = 50, Default = 50, Max = 200 },
+local ToggleState = {
+    Speed = false,
+    Jump = false,
+    FastRun = false,
+}
+
+-- 1. 速度设置 + 开关
+Tab_General:Input({
+    ["Title"] = "速度设置",
+    ["Placeholder"] = "输入速度（默认16，范围16-1000）",
+    ["Value"] = InputState.Speed,
     ["Callback"] = function(Value)
-        local jump = ToNumber(Value, 50)
-        local hum = GetHumanoid()
-        if hum then
-            hum.UseJumpPower = true
-            hum.JumpPower = jump
+        InputState.Speed = tostring(Value or "")
+        if ToggleState.Speed then
+            local hum = GetHumanoid()
+            if hum then
+                hum.WalkSpeed = math.clamp(ToNumber(InputState.Speed, 16), 16, 1000)
+            end
         end
     end
 })
 
-Tab_General:Slider({
-    ["Title"] = "头部大小",
-    ["Step"] = 0.1,
-    ["Value"] = { Min = 0.5, Default = 1, Max = 100 },
+Tab_General:Toggle({
+    ["Title"] = "开启速度设置",
+    ["Desc"] = "开/关行走速度",
+    ["Callback"] = function(Enabled)
+        ToggleState.Speed = Enabled
+        local hum = GetHumanoid()
+        if hum then
+            if Enabled then
+                hum.WalkSpeed = math.clamp(ToNumber(InputState.Speed, 16), 16, 1000)
+            else
+                hum.WalkSpeed = 16
+            end
+        end
+    end
+})
+
+-- 2. 跳跃设置 + 开关
+Tab_General:Input({
+    ["Title"] = "跳跃设置",
+    ["Placeholder"] = "输入跳跃力（默认50，范围50-200）",
+    ["Value"] = InputState.Jump,
     ["Callback"] = function(Value)
-        local size = ToNumber(Value, 1)
+        InputState.Jump = tostring(Value or "")
+        if ToggleState.Jump then
+            local hum = GetHumanoid()
+            if hum then
+                hum.UseJumpPower = true
+                hum.JumpPower = math.clamp(ToNumber(InputState.Jump, 50), 50, 200)
+            end
+        end
+    end
+})
+
+Tab_General:Toggle({
+    ["Title"] = "开启跳跃设置",
+    ["Desc"] = "开/关跳跃力",
+    ["Callback"] = function(Enabled)
+        ToggleState.Jump = Enabled
+        local hum = GetHumanoid()
+        if hum then
+            if Enabled then
+                hum.UseJumpPower = true
+                hum.JumpPower = math.clamp(ToNumber(InputState.Jump, 50), 50, 200)
+            else
+                hum.UseJumpPower = true
+                hum.JumpPower = 50
+            end
+        end
+    end
+})
+
+-- 3. 快速奔跑（可调速度 + 开关，Heartbeat + TranslateBy 逻辑）
+Tab_General:Input({
+    ["Title"] = "设置快速奔跑",
+    ["Placeholder"] = "输入快速奔跑速度（默认80）",
+    ["Value"] = InputState.FastRun,
+    ["Callback"] = function(Value)
+        InputState.FastRun = tostring(Value or "")
+    end
+})
+
+Tab_General:Toggle({
+    ["Title"] = "开启快速奔跑(开/关)",
+    ["Desc"] = "移动时持续加速",
+    ["Callback"] = function(Enabled)
+        ToggleState.FastRun = Enabled
+        if Enabled == true then
+            if _G.__fastRunConn then _G.__fastRunConn:Disconnect() end
+            _G.__fastRunConn = RunService.Heartbeat:Connect(function()
+                local char = LocalPlayer.Character
+                if char then
+                    local hum = char:FindFirstChildOfClass("Humanoid")
+                    if hum and hum.Parent and hum.MoveDirection.Magnitude > 0 then
+                        local speed = ToNumber(InputState.FastRun, 80)
+                        pcall(function()
+                            char:TranslateBy(hum.MoveDirection * speed / 0.5)
+                        end)
+                    end
+                end
+            end)
+        else
+            if _G.__fastRunConn then
+                _G.__fastRunConn:Disconnect()
+                _G.__fastRunConn = nil
+            end
+        end
+    end
+})
+
+-- 4. 其余输入（头部 / 重力 / 超广角）+ 统一开启按钮
+Tab_General:Input({
+    ["Title"] = "头部大小",
+    ["Placeholder"] = "输入头部尺寸（默认1，范围0.5-100）",
+    ["Value"] = InputState.Head,
+    ["Callback"] = function(Value)
+        InputState.Head = tostring(Value or "")
+    end
+})
+
+Tab_General:Input({
+    ["Title"] = "重力设置",
+    ["Placeholder"] = "输入重力（默认196.2，范围0-196.2）",
+    ["Value"] = InputState.Gravity,
+    ["Callback"] = function(Value)
+        InputState.Gravity = tostring(Value or "")
+    end
+})
+
+Tab_General:Input({
+    ["Title"] = "超广角设置",
+    ["Placeholder"] = "输入FOV（默认70，范围20-120）",
+    ["Value"] = InputState.FOV,
+    ["Callback"] = function(Value)
+        InputState.FOV = tostring(Value or "")
+    end
+})
+
+Tab_General:Button({
+    ["Title"] = "开启",
+    ["Desc"] = "应用头部/重力/超广角输入数值",
+    ["Callback"] = function()
+        local headSize = math.clamp(ToNumber(InputState.Head, 1), 0.5, 100)
+        local gravity = math.clamp(ToNumber(InputState.Gravity, 196.2), 0, 196.2)
+        local fov = math.clamp(ToNumber(InputState.FOV, 70), 20, 120)
+
         local char = LocalPlayer.Character
         local head = char and char:FindFirstChild("Head")
         if head and head:IsA("BasePart") then
-            head.Size = Vector3.new(size, size, size)
+            head.Size = Vector3.new(headSize, headSize, headSize)
             pcall(function()
-                head.BodyPartSize = Vector3.new(size, size, size)
+                head.BodyPartSize = Vector3.new(headSize, headSize, headSize)
             end)
+        end
+
+        Workspace.Gravity = gravity
+
+        local cam = GetCamera()
+        if cam then
+            cam.FieldOfView = fov
         end
     end
 })
 
-Tab_General:Slider({
-    ["Title"] = "重力设置",
-    ["Step"] = 1,
-    ["Value"] = { Min = 0, Default = 196.2, Max = 196.2 },
+-- 5. 夜视
+local NightVisionState = {
+    Originals = nil,
+    Effect = nil,
+}
+
+Tab_General:Toggle({
+    ["Title"] = "夜视",
+    ["Desc"] = "提亮场景亮度",
     ["Callback"] = function(Value)
-        Workspace.Gravity = ToNumber(Value, 196.2)
+        if Value then
+            if not NightVisionState.Originals then
+                NightVisionState.Originals = {
+                    Ambient = Lighting.Ambient,
+                    OutdoorAmbient = Lighting.OutdoorAmbient,
+                    Brightness = Lighting.Brightness,
+                    ClockTime = Lighting.ClockTime,
+                    FogEnd = Lighting.FogEnd,
+                    GlobalShadows = Lighting.GlobalShadows,
+                }
+            end
+            Lighting.Ambient = Color3.fromRGB(170, 170, 170)
+            Lighting.OutdoorAmbient = Color3.fromRGB(170, 170, 170)
+            Lighting.Brightness = 2.5
+            Lighting.GlobalShadows = false
+            Lighting.FogEnd = 100000
+
+            if not NightVisionState.Effect or not NightVisionState.Effect.Parent then
+                local cc = Instance.new("ColorCorrectionEffect")
+                cc.Name = "JX_NightVision"
+                cc.Brightness = 0.25
+                cc.Contrast = 0.1
+                cc.Saturation = 0.1
+                cc.Parent = Lighting
+                NightVisionState.Effect = cc
+            else
+                NightVisionState.Effect.Enabled = true
+            end
+        else
+            if NightVisionState.Originals then
+                Lighting.Ambient = NightVisionState.Originals.Ambient
+                Lighting.OutdoorAmbient = NightVisionState.Originals.OutdoorAmbient
+                Lighting.Brightness = NightVisionState.Originals.Brightness
+                Lighting.ClockTime = NightVisionState.Originals.ClockTime
+                Lighting.FogEnd = NightVisionState.Originals.FogEnd
+                Lighting.GlobalShadows = NightVisionState.Originals.GlobalShadows
+            end
+            if NightVisionState.Effect then
+                NightVisionState.Effect:Destroy()
+                NightVisionState.Effect = nil
+            end
+        end
     end
 })
 
-Tab_General:Slider({
-    ["Title"] = "超广角设置",
-    ["Step"] = 1,
-    ["Value"] = { Min = 20, Default = 70, Max = 120 },
-    ["Callback"] = function(Value)
-        local cam = GetCamera()
-        if cam then cam.FieldOfView = ToNumber(Value, 70) end
-    end
-})
-
+-- 6. 穿墙
 Tab_General:Toggle({
     ["Title"] = "穿墙",
     ["Desc"] = "穿墙",
@@ -306,6 +500,7 @@ Tab_General:Toggle({
     end
 })
 
+-- 7. 无限跳
 Tab_General:Toggle({
     ["Title"] = "无限跳",
     ["Desc"] = "无限跳",
@@ -327,6 +522,7 @@ Tab_General:Toggle({
     end
 })
 
+-- 8. 透视
 Tab_General:Toggle({
     ["Title"] = "透视",
     ["Desc"] = "方框+名称+距离+高亮",
@@ -417,7 +613,7 @@ Tab_General:Toggle({
                             local headPos = head.Position + Vector3.new(0, 0.5, 0)
                             local rootPos = hrp.Position - Vector3.new(0, 3, 0)
                             local headScreen, headVisible = cam:WorldToViewportPoint(headPos)
-                            local rootScreen, rootVisible = cam:WorldToViewportPoint(rootPos)
+                            local r                            local rootScreen, rootVisible = cam:WorldToViewportPoint(rootPos)
 
                             if headVisible and rootVisible and headScreen.Z > 0 then
                                 local height = math.abs(rootScreen.Y - headScreen.Y)
