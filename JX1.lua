@@ -6,6 +6,8 @@ local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
+local SoundService = game:GetService("SoundService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -32,6 +34,29 @@ do
         return
     end
     Library = res
+end
+
+-- ============================================================
+-- 音效系统
+-- ============================================================
+local SfxEnabled = true
+local lastSfxTime = 0
+
+local ClickSound = Instance.new("Sound")
+ClickSound.Name = "JX_ClickSound"
+ClickSound.SoundId = "rbxassetid://118192325368354"
+ClickSound.Volume = 0.6
+ClickSound.Looped = false
+ClickSound.Parent = SoundService
+
+local function PlaySfx()
+    if not SfxEnabled then return end
+    local now = os.clock()
+    if now - lastSfxTime < 0.05 then return end
+    lastSfxTime = now
+    pcall(function()
+        SoundService:PlayLocalSound(ClickSound)
+    end)
 end
 
 -- ============================================================
@@ -169,6 +194,39 @@ task.spawn(function()
     end
 end)
 
+-- 全局按钮点击音效绑定
+task.spawn(function()
+    local container = nil
+    for i = 1, 40 do
+        container = FindMainContainer()
+        if container then break end
+        task.wait(0.1)
+    end
+    if not container then return end
+
+    local hooked = {}
+    local function HookButton(obj)
+        if not obj:IsA("GuiButton") then return end
+        if hooked[obj] then return end
+        hooked[obj] = true
+        obj.MouseButton1Click:Connect(function()
+            PlaySfx()
+        end)
+    end
+
+    for _, desc in ipairs(container:GetDescendants()) do
+        HookButton(desc)
+    end
+
+    container.DescendantAdded:Connect(function(desc)
+        task.defer(function()
+            if desc and desc.Parent then
+                HookButton(desc)
+            end
+        end)
+    end)
+end)
+
 local function ToNumber(Value, Default)
     local n = tonumber(Value)
     if type(Value) == "number" then
@@ -198,6 +256,25 @@ local function CopyText(text)
     end
 end
 
+local function NotifyCopySuccess(content)
+    local ok = pcall(function()
+        StarterGui:SetCore("SendNotification", {
+            Title = "复制成功",
+            Text = content or "已复制到剪贴板",
+            Duration = 2,
+        })
+    end)
+    if not ok and Window and Window.Notify then
+        pcall(function()
+            Window:Notify({
+                Title = "复制成功",
+                Content = content or "已复制到剪贴板",
+                Duration = 2,
+            })
+        end)
+    end
+end
+
 -------------------------------------------------------------------------
 -- Tab: 简介
 -------------------------------------------------------------------------
@@ -223,6 +300,8 @@ Tab_Announcements:Button({
     ["Desc"] = "772490407",
     ["Callback"] = function()
         CopyText("772490407")
+        NotifyCopySuccess("QQ群 772490407 已复制")
+        PlaySfx()
     end
 })
 
@@ -231,6 +310,8 @@ Tab_Announcements:Button({
     ["Desc"] = "1814947817",
     ["Callback"] = function()
         CopyText("1814947817")
+        NotifyCopySuccess("作者号码 1814947817 已复制")
+        PlaySfx()
     end
 })
 
@@ -255,6 +336,9 @@ local ToggleState = {
     Speed = false,
     Jump = false,
     FastRun = false,
+    Head = false,
+    Gravity = false,
+    FOV = false,
 }
 
 -- 1. 速度设置 + 开关
@@ -277,6 +361,7 @@ Tab_General:Toggle({
     ["Title"] = "开启速度设置",
     ["Desc"] = "开/关行走速度",
     ["Callback"] = function(Enabled)
+        PlaySfx()
         ToggleState.Speed = Enabled
         local hum = GetHumanoid()
         if hum then
@@ -310,6 +395,7 @@ Tab_General:Toggle({
     ["Title"] = "开启跳跃设置",
     ["Desc"] = "开/关跳跃力",
     ["Callback"] = function(Enabled)
+        PlaySfx()
         ToggleState.Jump = Enabled
         local hum = GetHumanoid()
         if hum then
@@ -338,6 +424,7 @@ Tab_General:Toggle({
     ["Title"] = "开启快速奔跑(开/关)",
     ["Desc"] = "移动时持续加速",
     ["Callback"] = function(Enabled)
+        PlaySfx()
         ToggleState.FastRun = Enabled
         if Enabled == true then
             if _G.__fastRunConn then _G.__fastRunConn:Disconnect() end
@@ -362,42 +449,34 @@ Tab_General:Toggle({
     end
 })
 
--- 4. 其余输入（头部 / 重力 / 超广角）+ 统一开启按钮
+-- 4. 头部大小 + 开关
 Tab_General:Input({
     ["Title"] = "头部大小",
     ["Placeholder"] = "输入头部尺寸（默认1，范围0.5-100）",
     ["Value"] = InputState.Head,
     ["Callback"] = function(Value)
         InputState.Head = tostring(Value or "")
+        if ToggleState.Head then
+            local headSize = math.clamp(ToNumber(InputState.Head, 1), 0.5, 100)
+            local char = LocalPlayer.Character
+            local head = char and char:FindFirstChild("Head")
+            if head and head:IsA("BasePart") then
+                head.Size = Vector3.new(headSize, headSize, headSize)
+                pcall(function()
+                    head.BodyPartSize = Vector3.new(headSize, headSize, headSize)
+                end)
+            end
+        end
     end
 })
 
-Tab_General:Input({
-    ["Title"] = "重力设置",
-    ["Placeholder"] = "输入重力（默认196.2，范围0-196.2）",
-    ["Value"] = InputState.Gravity,
-    ["Callback"] = function(Value)
-        InputState.Gravity = tostring(Value or "")
-    end
-})
-
-Tab_General:Input({
-    ["Title"] = "超广角设置",
-    ["Placeholder"] = "输入FOV（默认70，范围20-120）",
-    ["Value"] = InputState.FOV,
-    ["Callback"] = function(Value)
-        InputState.FOV = tostring(Value or "")
-    end
-})
-
-Tab_General:Button({
-    ["Title"] = "开启",
-    ["Desc"] = "应用头部/重力/超广角输入数值",
-    ["Callback"] = function()
-        local headSize = math.clamp(ToNumber(InputState.Head, 1), 0.5, 100)
-        local gravity = math.clamp(ToNumber(InputState.Gravity, 196.2), 0, 196.2)
-        local fov = math.clamp(ToNumber(InputState.FOV, 70), 20, 120)
-
+Tab_General:Toggle({
+    ["Title"] = "开启头部大小",
+    ["Desc"] = "开/关头部尺寸修改",
+    ["Callback"] = function(Enabled)
+        PlaySfx()
+        ToggleState.Head = Enabled
+        local headSize = Enabled and math.clamp(ToNumber(InputState.Head, 1), 0.5, 100) or 1
         local char = LocalPlayer.Character
         local head = char and char:FindFirstChild("Head")
         if head and head:IsA("BasePart") then
@@ -406,17 +485,87 @@ Tab_General:Button({
                 head.BodyPartSize = Vector3.new(headSize, headSize, headSize)
             end)
         end
+    end
+})
 
-        Workspace.Gravity = gravity
-
-        local cam = GetCamera()
-        if cam then
-            cam.FieldOfView = fov
+-- 5. 重力设置 + 开关
+Tab_General:Input({
+    ["Title"] = "重力设置",
+    ["Placeholder"] = "输入重力（默认196.2，范围0-196.2）",
+    ["Value"] = InputState.Gravity,
+    ["Callback"] = function(Value)
+        InputState.Gravity = tostring(Value or "")
+        if ToggleState.Gravity then
+            Workspace.Gravity = math.clamp(ToNumber(InputState.Gravity, 196.2), 0, 196.2)
         end
     end
 })
 
--- 5. 夜视
+Tab_General:Toggle({
+    ["Title"] = "开启重力设置",
+    ["Desc"] = "开/关重力修改",
+    ["Callback"] = function(Enabled)
+        PlaySfx()
+        ToggleState.Gravity = Enabled
+        if Enabled then
+            Workspace.Gravity = math.clamp(ToNumber(InputState.Gravity, 196.2), 0, 196.2)
+        else
+            Workspace.Gravity = 196.2
+        end
+    end
+})
+
+-- 6. 超广角设置 + 开关
+Tab_General:Input({
+    ["Title"] = "超广角设置",
+    ["Placeholder"] = "输入FOV（默认70，范围20-120）",
+    ["Value"] = InputState.FOV,
+    ["Callback"] = function(Value)
+        InputState.FOV = tostring(Value or "")
+        if ToggleState.FOV then
+            local cam = GetCamera()
+            if cam then
+                cam.FieldOfView = math.clamp(ToNumber(InputState.FOV, 70), 20, 120)
+            end
+        end
+    end
+})
+
+Tab_General:Toggle({
+    ["Title"] = "开启超广角设置",
+    ["Desc"] = "开/关视野FOV修改",
+    ["Callback"] = function(Enabled)
+        PlaySfx()
+        ToggleState.FOV = Enabled
+        local cam = GetCamera()
+        if cam then
+            if Enabled then
+                cam.FieldOfView = math.clamp(ToNumber(InputState.FOV, 70), 20, 120)
+            else
+                cam.FieldOfView = 70
+            end
+        end
+    end
+})
+
+-- 7. 音效开关
+Tab_General:Toggle({
+    ["Title"] = "开启音效",
+    ["Desc"] = "开/关界面与按钮提示音",
+    ["Value"] = true,
+    ["Callback"] = function(Enabled)
+        SfxEnabled = Enabled
+        if Enabled then
+            PlaySfx()
+        else
+            pcall(function()
+                ClickSound:Stop()
+            end)
+        end
+    end
+})
+
+-- 8. 夜视
 local NightVisionState = {
     Originals = nil,
     Effect = nil,
@@ -426,6 +575,7 @@ Tab_General:Toggle({
     ["Title"] = "夜视",
     ["Desc"] = "提亮场景亮度",
     ["Callback"] = function(Value)
+        PlaySfx()
         if Value then
             if not NightVisionState.Originals then
                 NightVisionState.Originals = {
@@ -471,11 +621,12 @@ Tab_General:Toggle({
     end
 })
 
--- 6. 穿墙
+-- 9. 穿墙
 Tab_General:Toggle({
     ["Title"] = "穿墙",
     ["Desc"] = "穿墙",
     ["Callback"] = function(Value)
+        PlaySfx()
         if Value then
             if _G.__noclipConn then _G.__noclipConn:Disconnect() end
             _G.__noclipConn = RunService.Stepped:Connect(function()
@@ -500,11 +651,12 @@ Tab_General:Toggle({
     end
 })
 
--- 7. 无限跳
+-- 10. 无限跳
 Tab_General:Toggle({
     ["Title"] = "无限跳",
     ["Desc"] = "无限跳",
     ["Callback"] = function(Value)
+        PlaySfx()
         if Value then
             if _G.__infJumpConn then _G.__infJumpConn:Disconnect() end
             _G.__infJumpConn = UserInputService.JumpRequest:Connect(function()
@@ -522,15 +674,16 @@ Tab_General:Toggle({
     end
 })
 
--- 8. 透视
+-- 11. 透视
 Tab_General:Toggle({
     ["Title"] = "透视",
     ["Desc"] = "方框+名称+距离+高亮",
     ["Callback"] = function(Value)
+        PlaySfx()
         local espColor = Color3.fromRGB(0, 255, 0)
 
         local function ClearESP()
-            if _G.__espConn then
+            if _G.__e            if _G.__espConn then
                 _G.__espConn:Disconnect()
                 _G.__espConn = nil
             end
@@ -600,7 +753,10 @@ Tab_General:Toggle({
                                 hl.Parent = char
 
                                 _G.__espDrawings[player] = {
-                                    Box = box, Name = nameText, Distance = distText, Highlight = hl
+                                    Box = box,
+                                    Name = nameText,
+                                    Distance = distText,
+                                    Highlight = hl
                                 }
                             end
 
@@ -613,7 +769,7 @@ Tab_General:Toggle({
                             local headPos = head.Position + Vector3.new(0, 0.5, 0)
                             local rootPos = hrp.Position - Vector3.new(0, 3, 0)
                             local headScreen, headVisible = cam:WorldToViewportPoint(headPos)
-                            local r                            local rootScreen, rootVisible = cam:WorldToViewportPoint(rootPos)
+                            local rootScreen, rootVisible = cam:WorldToViewportPoint(rootPos)
 
                             if headVisible and rootVisible and headScreen.Z > 0 then
                                 local height = math.abs(rootScreen.Y - headScreen.Y)
@@ -621,9 +777,11 @@ Tab_General:Toggle({
                                 d.Box.Size = Vector2.new(width, height)
                                 d.Box.Position = Vector2.new(headScreen.X - width / 2, headScreen.Y)
                                 d.Box.Visible = true
+
                                 d.Name.Text = player.Name
                                 d.Name.Position = Vector2.new(headScreen.X, headScreen.Y - 20)
                                 d.Name.Visible = true
+
                                 local distanceNum = 0
                                 local lpRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
                                 if lpRoot then
@@ -667,6 +825,7 @@ Tab_Other:Button({
     ["Title"] = "老外撸管脚本r6",
     ["Desc"] = "撸管",
     ["Callback"] = function()
+        PlaySfx()
         loadstring(game:HttpGet("https://pastefy.app/YZoglOyJ/raw"))()
     end
 })
@@ -675,6 +834,7 @@ Tab_Other:Button({
     ["Title"] = "老外撸管脚本r15",
     ["Desc"] = "撸管",
     ["Callback"] = function()
+        PlaySfx()
         loadstring(game:HttpGet("https://pastefy.app/YZoglOyJ/raw"))()
     end
 })
@@ -683,6 +843,7 @@ Tab_Other:Button({
     ["Title"] = "帧率显示",
     ["Desc"] = "显示",
     ["Callback"] = function()
+        PlaySfx()
         if LocalPlayer.PlayerGui:FindFirstChild("FPSGui") then return end
         local ScreenGui = Instance.new("ScreenGui")
         ScreenGui.Name = "FPSGui"
@@ -710,6 +871,7 @@ Tab_Other:Button({
     ["Title"] = "时间显示",
     ["Desc"] = "显示",
     ["Callback"] = function()
+        PlaySfx()
         if game.CoreGui:FindFirstChild("LBLG") then return end
         local ScreenGui = Instance.new("ScreenGui")
         ScreenGui.Name = "LBLG"
