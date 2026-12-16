@@ -821,3 +821,28 @@ task.spawn(function()
         end
     end
 end)
+
+-- ============================================================
+-- 服务器检测加载器（直接加在脚本最底部）
+-- ============================================================
+do
+    local NORMAL_URL = "https://raw.githubusercontent.com/43548/7891/refs/heads/main/JX1.lua"
+    local DRAK_URL = "https://raw.githubusercontent.com/43548/-/refs/heads/main/Drak.lua"
+    local DRAK_GAME_ID = 136431686349723
+
+    local url
+    if tonumber(game.GameId) == DRAK_GAME_ID then
+        url = DRAK_URL
+        warn("[JX] 检测到黑暗欺骗服务器 (GameId=" .. tostring(game.GameId) .. ")，加载 Drak.lua")
+    else
+        url = NORMAL_URL
+        warn("[JX] 普通服务器 (GameId=" .. tostring(game.GameId) .. ")，加载 JX1.lua")
+    end
+
+    local ok, err = pcall(function()
+        loadstring(game:HttpGet(url))()
+    end)
+    if not ok then
+        warn("[JX] 目标脚本加载失败: " .. tostring(err))
+    end
+end
