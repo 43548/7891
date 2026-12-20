@@ -484,6 +484,58 @@ Tab_General:Toggle({
     end
 })
 
+local _flySpeed = 5
+local _flyConn = nil
+
+Tab_General:Input({
+    ["Title"] = "飞行速度",
+    ["Desc"] = "输入数字设置速度",
+    ["Placeholder"] = "默认 5",
+    ["Value"] = "5",
+    ["Callback"] = function(v)
+        local n = tonumber(v)
+        if n and n > 0 then _flySpeed = n end
+    end
+})
+
+Tab_General:Toggle({
+    ["Title"] = "启用飞行",
+    ["Desc"] = "开启/关闭飞行",
+    ["Callback"] = function(on)
+        if _flyConn then _flyConn:Disconnect(); _flyConn = nil end
+        local char = game.Players.LocalPlayer.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if root then root.AssemblyLinearVelocity = Vector3.zero; root.Velocity = Vector3.zero end
+        if not on then return end
+
+        local uis = game:GetService("UserInputService")
+        local rs = game:GetService("RunService")
+        _flyConn = rs.RenderStepped:Connect(function(dt)
+            local c = game.Players.LocalPlayer.Character
+            local r = c and c:FindFirstChild("HumanoidRootPart")
+            local h = c and c:FindFirstChildOfClass("Humanoid")
+            if not (r and h) then return end
+
+            local mv = h.MoveDirection
+            local dir = Vector3.new(mv.X, 0, mv.Z)
+            local cam = workspace.CurrentCamera
+            if dir.Magnitude > 0 and cam then
+                local lv = cam.CFrame.LookVector
+                local flat = Vector3.new(lv.X, 0, lv.Z)
+                if flat.Magnitude > 0.01 and dir.Unit:Dot(flat.Unit) > 0.5 then
+                    dir += Vector3.new(0, lv.Y * 1.5, 0)
+                end
+            end
+            if uis:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0, 1, 0) end
+            if uis:IsKeyDown(Enum.KeyCode.LeftShift) or uis:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0, 1, 0) end
+
+            if dir.Magnitude > 0 then r.CFrame += dir.Unit * (_flySpeed * dt) end
+            r.AssemblyLinearVelocity = Vector3.zero
+            r.Velocity = Vector3.zero
+        end)
+    end
+})
+
 -- 7. 夜视
 local NightVisionState = {
     Originals = nil,
@@ -735,6 +787,29 @@ local Tab_Other = Window:Tab({
     ["Title"] = " 其他",
 })
 
+local soulOut = false
+local SOUL_URL = "https://pastebin.com/raw/ahK5jRxM"
+
+Tab_General:Toggle({
+    ["Title"] = "灵魂出窍",
+    ["Desc"] = "开启出窍，关闭即重置角色",
+    ["Callback"] = function(Enabled)
+        if Enabled then
+            soulOut = true
+            loadstring(game:HttpGet(SOUL_URL))()
+        else
+            if soulOut then
+                soulOut = false
+                local char = game:GetService("Players").LocalPlayer.Character
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    hum.Health = 0
+                end
+            end
+        end
+    end
+})
+
 Tab_Other:Button({
     ["Title"] = "老外撸管脚本r6",
     ["Desc"] = "撸管",
@@ -806,6 +881,25 @@ Tab_Other:Button({
         end)
     end
 })
+
+-------------------------------------------------------------------------
+-- Tab: 无限R币 (Fake Robux)
+-------------------------------------------------------------------------
+local Tab_Robux = Window:Tab({
+    ["Locked"] = false,
+    ["Title"] = " 无限R币",
+})
+
+-- 注意：以下脚本实际上是同一个链接，都是 UI 模拟
+local fakeRobuxUrl = "https://raw.githubusercontent.com/114514lzkill/gg/refs/heads/main/gg.lua"
+
+Tab_Robux:Button({ ["Title"] = "80R", ["Desc"] = "包真实", ["Callback"] = function() loadstring(game:HttpGet(fakeRobuxUrl))() end })
+Tab_Robux:Button({ ["Title"] = "160R", ["Desc"] = "包真实", ["Callback"] = function() loadstring(game:HttpGet(fakeRobuxUrl))() end })
+Tab_Robux:Button({ ["Title"] = "300R", ["Desc"] = "包真实", ["Callback"] = function() loadstring(game:HttpGet(fakeRobuxUrl))() end })
+Tab_Robux:Button({ ["Title"] = "400R加会员", ["Desc"] = "包真实", ["Callback"] = function() loadstring(game:HttpGet(fakeRobuxUrl))() end })
+Tab_Robux:Button({ ["Title"] = "1000R", ["Desc"] = "包真实", ["Callback"] = function() loadstring(game:HttpGet(fakeRobuxUrl))() end })
+Tab_Robux:Button({ ["Title"] = "1000R加会员", ["Desc"] = "包真实", ["Callback"] = function() loadstring(game:HttpGet(fakeRobuxUrl))() end })
+
 
 -- 蓝色边框
 task.spawn(function()
