@@ -227,7 +227,7 @@ local Tab_Info = Window:Tab({
 })
 
 Tab_Info:Paragraph({
-    ["Title"] = "作者：无解\n帮助者：特斯拉",
+    ["Title"] = "作者：无解\n帮助者：AI",
     ["Desc"] = "支持服务器：\n1.黑暗欺骗\n2.森林中的99夜",
 })
 
@@ -536,6 +536,143 @@ Tab_General:Toggle({
     end
 })
 
+do
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local LocalPlayer = Players.LocalPlayer
+
+    local selectedName = nil
+    local dropdownObj = nil
+
+    local function getRoot(plr)
+        local char = plr and plr.Character
+        return char and char:FindFirstChild("HumanoidRootPart")
+    end
+
+    local function getPlayerNames()
+        local list = {}
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then
+                table.insert(list, p.Name)
+            end
+        end
+        if #list == 0 then
+            list = { "--" }
+        end
+        return list
+    end
+
+    local function refreshDropdown()
+        if not dropdownObj then return end
+        if selectedName and not Players:FindFirstChild(selectedName) then
+            selectedName = nil
+        end
+        local list = getPlayerNames()
+        if type(dropdownObj.SetValues) == "function" then
+            pcall(function() dropdownObj:SetValues(list) end)
+        elseif type(dropdownObj.Refresh) == "function" then
+            pcall(function() dropdownObj:Refresh(list) end)
+        end
+    end
+
+    local function tpToPlayer(target)
+        if not target or target == LocalPlayer then return end
+        local myRoot = getRoot(LocalPlayer)
+        local tRoot = getRoot(target)
+        if not myRoot or not tRoot then
+            warn("[TP] 角色未就绪")
+            return
+        end
+
+        local pos = tRoot.Position
+        local look = tRoot.CFrame.LookVector
+        local flat = Vector3.new(look.X, 0, look.Z)
+        if flat.Magnitude < 0.01 then flat = Vector3.new(0, 0, 1) end
+        flat = flat.Unit
+
+        local dest = CFrame.lookAt(pos - flat * 3 + Vector3.new(0, 2, 0), pos + Vector3.new(0, 2, 0))
+
+        task.spawn(function()
+            local t = os.clock() + 0.15
+            while os.clock() < t do
+                local r = getRoot(LocalPlayer)
+                if r then
+                    pcall(function()
+                        r.Anchored = false
+                        r.AssemblyLinearVelocity = Vector3.zero
+                        r.Velocity = Vector3.zero
+                        r.RotVelocity = Vector3.zero
+                        r.CFrame = dest
+                    end)
+                end
+                RunService.Heartbeat:Wait()
+            end
+        end)
+    end
+
+    Tab_General:Button({
+        ["Title"] = "传送最近玩家",
+        ["Desc"] = "传送到离你最近的玩家",
+        ["Callback"] = function()
+            local myRoot = getRoot(LocalPlayer)
+            if not myRoot then return end
+            local nearest, best = nil, math.huge
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer then
+                    local r = getRoot(p)
+                    if r then
+                        local d = (r.Position - myRoot.Position).Magnitude
+                        if d < best then best = d; nearest = p end
+                    end
+                end
+            end
+            if nearest then tpToPlayer(nearest) else warn("[TP] 无其他玩家") end
+        end
+    })
+
+    dropdownObj = Tab_General:Dropdown({
+        ["Title"] = "选定传送玩家",
+        ["Desc"] = "展开选择玩家",
+        ["Values"] = getPlayerNames(),
+        ["Value"] = "--",
+        ["Callback"] = function(val)
+            if val and val ~= "--" then selectedName = val else selectedName = nil end
+        end
+    })
+
+    Tab_General:Button({
+        ["Title"] = "确定传送到此人",
+        ["Desc"] = "传送到下拉框选中的玩家",
+        ["Callback"] = function()
+            local target = selectedName and Players:FindFirstChild(selectedName)
+            if not target then
+                warn("[TP] 请先选择在线玩家")
+                refreshDropdown()
+                return
+            end
+            tpToPlayer(target)
+        end
+    })
+
+    Players.PlayerAdded:Connect(function()
+        task.wait(0.2)
+        refreshDropdown()
+    end)
+
+    Players.PlayerRemoving:Connect(function(p)
+        if p.Name == selectedName then selectedName = nil end
+        task.wait(0.1)
+        refreshDropdown()
+    end)
+
+    task.spawn(function()
+        while true do
+            task.wait(3)
+            refreshDropdown()
+        end
+    end)
+end
+
 -- 7. 夜视
 local NightVisionState = {
     Originals = nil,
@@ -787,29 +924,6 @@ local Tab_Other = Window:Tab({
     ["Title"] = " 其他",
 })
 
-local soulOut = false
-local SOUL_URL = "https://pastebin.com/raw/ahK5jRxM"
-
-Tab_General:Toggle({
-    ["Title"] = "灵魂出窍",
-    ["Desc"] = "开启出窍，关闭即重置角色",
-    ["Callback"] = function(Enabled)
-        if Enabled then
-            soulOut = true
-            loadstring(game:HttpGet(SOUL_URL))()
-        else
-            if soulOut then
-                soulOut = false
-                local char = game:GetService("Players").LocalPlayer.Character
-                local hum = char and char:FindFirstChildOfClass("Humanoid")
-                if hum then
-                    hum.Health = 0
-                end
-            end
-        end
-    end
-})
-
 Tab_Other:Button({
     ["Title"] = "老外撸管脚本r6",
     ["Desc"] = "撸管",
@@ -917,10 +1031,6 @@ task.spawn(function()
     end
 end)
 
--- ============================================================
--- 顶栏胶囊标签：诞生于2025.8.17 / 永久免费
--- 放在 FindMainContainer 之后即可，自动吸附 WindUI 顶栏
--- ============================================================
 do
     local TOPBAR_OFFSET_X = 165   -- 胶囊距离顶栏左边缘的偏移，被标题挡住就调大，偏右就调小
     local TOPBAR_BADGE_H  = 22
@@ -972,7 +1082,7 @@ do
         icon.Font = Enum.Font.GothamBold
         icon.TextSize = 11
         icon.TextColor3 = textColor
-        icon.Text = "▣"
+        icon.Text = "😍"
         icon.TextXAlignment = Enum.TextXAlignment.Center
         icon.Parent = pill
 
