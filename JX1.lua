@@ -916,3 +916,136 @@ task.spawn(function()
         end
     end
 end)
+
+-- ============================================================
+-- 顶栏胶囊标签：诞生于2025.8.17 / 永久免费
+-- 放在 FindMainContainer 之后即可，自动吸附 WindUI 顶栏
+-- ============================================================
+do
+    local TOPBAR_OFFSET_X = 165   -- 胶囊距离顶栏左边缘的偏移，被标题挡住就调大，偏右就调小
+    local TOPBAR_BADGE_H  = 22
+
+    local function findTitleBar(container)
+        if Window and Window.UIElements then
+            for _, key in ipairs({ "Topbar", "TopBar", "TitleBar", "Header" }) do
+                local obj = Window.UIElements[key]
+                if obj and obj:IsA("GuiObject") then
+                    return obj
+                end
+            end
+        end
+        for _, d in ipairs(container:GetDescendants()) do
+            if d:IsA("Frame") then
+                local n = string.lower(d.Name)
+                if (n:find("topbar") or n:find("titlebar") or n:find("header"))
+                    and d.AbsoluteSize.Y >= 22 and d.AbsoluteSize.Y <= 75 then
+                    return d
+                end
+            end
+        end
+        return container
+    end
+
+    local function makePill(parent, text, bgColor, textColor, width)
+        local pill = Instance.new("Frame")
+        pill.Name = "TopBadge_" .. text
+        pill.BackgroundColor3 = bgColor
+        pill.BorderSizePixel = 0
+        pill.Size = UDim2.new(0, width, 0, TOPBAR_BADGE_H)
+        pill.Parent = parent
+
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(1, 0)
+        corner.Parent = pill
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Color3.fromRGB(255, 255, 255)
+        stroke.Transparency = 0.75
+        stroke.Thickness = 1
+        stroke.Parent = pill
+
+        local icon = Instance.new("TextLabel")
+        icon.Name = "Icon"
+        icon.BackgroundTransparency = 1
+        icon.Size = UDim2.new(0, 16, 1, 0)
+        icon.Position = UDim2.new(0, 6, 0, 0)
+        icon.Font = Enum.Font.GothamBold
+        icon.TextSize = 11
+        icon.TextColor3 = textColor
+        icon.Text = "▣"
+        icon.TextXAlignment = Enum.TextXAlignment.Center
+        icon.Parent = pill
+
+        local label = Instance.new("TextLabel")
+        label.Name = "Label"
+        label.BackgroundTransparency = 1
+        label.Size = UDim2.new(1, -24, 1, 0)
+        label.Position = UDim2.new(0, 21, 0, 0)
+        label.Font = Enum.Font.GothamBold
+        label.TextSize = 11
+        label.TextColor3 = textColor
+        label.Text = text
+        label.TextXAlignment = Enum.TextXAlignment.Center
+        label.Parent = pill
+
+        return pill
+    end
+
+    task.spawn(function()
+        local container = nil
+        for _ = 1, 50 do
+            container = FindMainContainer()
+            if container then break end
+            task.wait(0.1)
+        end
+        if not container then return end
+
+        local titleBar = findTitleBar(container)
+
+        if container:FindFirstChild("CustomTopBadges") then
+            container.CustomTopBadges:Destroy()
+        end
+
+        local holder = Instance.new("Frame")
+        holder.Name = "CustomTopBadges"
+        holder.BackgroundTransparency = 1
+        holder.Size = UDim2.new(0, 222, 0, TOPBAR_BADGE_H)
+        holder.ZIndex = 50
+        holder.Parent = container
+
+        local layout = Instance.new("UIListLayout")
+        layout.FillDirection = Enum.FillDirection.Horizontal
+        layout.VerticalAlignment = Enum.VerticalAlignment.Center
+        layout.Padding = UDim.new(0, 6)
+        layout.SortOrder = Enum.SortOrder.LayoutOrder
+        layout.Parent = holder
+
+        local badge1 = makePill(holder, "诞生于2026.12.7", Color3.fromRGB(43, 133, 255), Color3.fromRGB(255, 255, 255), 128)
+        badge1.LayoutOrder = 1
+
+        local badge2 = makePill(holder, "永久免费", Color3.fromRGB(252, 222, 70), Color3.fromRGB(25, 25, 25), 86)
+        badge2.LayoutOrder = 2
+
+        local function updatePos()
+            if not container.Parent or not titleBar.Parent then return end
+            local relX = titleBar.AbsolutePosition.X - container.AbsolutePosition.X
+            local relY = titleBar.AbsolutePosition.Y - container.AbsolutePosition.Y
+            local barH = titleBar.AbsoluteSize.Y
+            holder.Position = UDim2.new(
+                0,
+                relX + TOPBAR_OFFSET_X,
+                0,
+                relY + math.floor((barH - TOPBAR_BADGE_H) / 2)
+            )
+        end
+
+        updatePos()
+
+        task.spawn(function()
+            while holder.Parent and container.Parent do
+                updatePos()
+                task.wait(0.2)
+            end
+        end)
+    end)
+end
