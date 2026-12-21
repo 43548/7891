@@ -997,6 +997,39 @@ Tab_Other:Button({
 })
 
 -------------------------------------------------------------------------
+-- Tab: 脚本中心 (Script Hub)
+-------------------------------------------------------------------------
+local Tab_ScriptHub = Window:Tab({
+    ["Locked"] = false,
+    ["Title"] = " 脚本中心",
+})
+
+Tab_ScriptHub:Button({
+    ["Title"] = "叶脚本",
+    ["Desc"] = "点击加载叶脚本",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/roblox-ye/QQ515966991/refs/heads/main/ROBLOX-CNVIP-XIAOYE.lua"))()
+    end
+})
+
+Tab_ScriptHub:Button({
+    ["Title"] = "皮脚本",
+    ["Desc"] = "点击加载皮脚本",
+    ["Callback"] = function()
+        getgenv().XiaoPi = "皮脚本QQ群1002100032"
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/xiaopi77/xiaopi77/main/QQ1002100032-Roblox-Pi-script.lua"))()
+    end
+})
+
+Tab_ScriptHub:Button({
+    ["Title"] = "叶脚本",
+    ["Desc"] = "点击加载叶脚本",
+    ["Callback"] = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/roblox-ye/QQ515966991/refs/heads/main/ROBLOX-CNVIP-XIAOYE.lua"))()
+    end
+})
+
+-------------------------------------------------------------------------
 -- Tab: 无限R币 (Fake Robux)
 -------------------------------------------------------------------------
 local Tab_Robux = Window:Tab({
