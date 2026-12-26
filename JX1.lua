@@ -12,43 +12,17 @@ local SoundService = game:GetService("SoundService")
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
-local Window -- 前向声明，kbNotify 依赖
+local Window -- 前向声明
 
 local function GetCamera()
     return Workspace.CurrentCamera
 end
 
--- 音效
-function kbPlayDing()
-    pcall(function()
-        local snd = Instance.new("Sound")
-        snd.SoundId = "rbxasset://sounds/electronicpingshort.wav"
-        snd.Volume = 0.5
-        snd.Parent = SoundService
-        snd:Play()
-        task.delay(1, function()
-            if snd and snd.Parent then snd:Destroy() end
-        end)
-    end)
-end
+-- 音效（已停用）
+function kbPlayDing() end
 
--- 弹窗提示
-function kbNotify(title, content, duration)
-    if not Window then
-        warn("[" .. tostring(title) .. "] " .. tostring(content))
-        return
-    end
-    local ok = pcall(function()
-        Window:Notify({
-            Title = title,
-            Content = content,
-            Duration = duration or 3
-        })
-    end)
-    if not ok then
-        warn("[" .. tostring(title) .. "] " .. tostring(content))
-    end
-end
+-- 弹窗提示（已停用）
+function kbNotify(title, content, duration) end
 
 -- 安全加载 UI 库
 local UI_Library_URL = "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"
@@ -213,8 +187,7 @@ local function CopyText(text)
 end
 
 local function NotifyCopySuccess(content)
-    kbPlayDing()
-    kbNotify("复制成功", content or "已复制到剪贴板", 2)
+    CopyText(content)
 end
 
 -- 通用工具变量
@@ -329,7 +302,7 @@ Tab_Announcements:Button({
     ["Desc"] = "772490407",
     ["Callback"] = function()
         CopyText("772490407")
-        NotifyCopySuccess("QQ群 772490407 已复制")
+        NotifyCopySuccess("772490407")
     end
 })
 
@@ -338,7 +311,7 @@ Tab_Announcements:Button({
     ["Desc"] = "1814947817",
     ["Callback"] = function()
         CopyText("1814947817")
-        NotifyCopySuccess("作者号码 1814947817 已复制")
+        NotifyCopySuccess("1814947817")
     end
 })
 
@@ -367,9 +340,7 @@ Tab_General:Toggle({
     ["Title"] = "开启速度设置",
     ["Desc"] = "开/关行走速度",
     ["Callback"] = function(Enabled)
-        kbPlayDing()
         ToggleState.Speed = Enabled
-        kbNotify("速度设置", Enabled and "已开启" or "已关闭", 2)
         local hum = GetHumanoid()
         if hum then
             if Enabled then
@@ -401,9 +372,7 @@ Tab_General:Toggle({
     ["Title"] = "开启跳跃设置",
     ["Desc"] = "开/关跳跃力",
     ["Callback"] = function(Enabled)
-        kbPlayDing()
         ToggleState.Jump = Enabled
-        kbNotify("跳跃设置", Enabled and "已开启" or "已关闭", 2)
         local hum = GetHumanoid()
         if hum then
             if Enabled then
@@ -430,9 +399,7 @@ Tab_General:Toggle({
     ["Title"] = "开启快速奔跑(开/关)",
     ["Desc"] = "移动时持续加速",
     ["Callback"] = function(Enabled)
-        kbPlayDing()
         ToggleState.FastRun = Enabled
-        kbNotify("快速奔跑", Enabled and "已开启" or "已关闭", 2)
         if Enabled then
             if _G.__fastRunConn then _G.__fastRunConn:Disconnect() end
             _G.__fastRunConn = RunService.Heartbeat:Connect(function()
@@ -473,9 +440,7 @@ Tab_General:Toggle({
     ["Title"] = "开启头部大小",
     ["Desc"] = "开/关头部尺寸修改",
     ["Callback"] = function(Enabled)
-        kbPlayDing()
         ToggleState.Head = Enabled
-        kbNotify("头部大小", Enabled and "已开启" or "已关闭", 2)
         local headSize = Enabled and math.clamp(ToNumber(InputState.Head, 1), 0.5, 100) or 1
         local char = LocalPlayer.Character
         local head = char and char:FindFirstChild("Head")
@@ -502,9 +467,7 @@ Tab_General:Toggle({
     ["Title"] = "开启重力设置",
     ["Desc"] = "开/关重力修改",
     ["Callback"] = function(Enabled)
-        kbPlayDing()
         ToggleState.Gravity = Enabled
-        kbNotify("重力设置", Enabled and "已开启" or "已关闭", 2)
         if Enabled then
             Workspace.Gravity = math.clamp(ToNumber(InputState.Gravity, 196.2), 0, 196.2)
         else
@@ -532,9 +495,7 @@ Tab_General:Toggle({
     ["Title"] = "开启超广角设置",
     ["Desc"] = "开/关视野FOV修改",
     ["Callback"] = function(Enabled)
-        kbPlayDing()
         ToggleState.FOV = Enabled
-        kbNotify("超广角设置", Enabled and "已开启" or "已关闭", 2)
         local cam = GetCamera()
         if cam then
             if Enabled then
@@ -564,8 +525,6 @@ Tab_General:Toggle({
     ["Title"] = "启用飞行",
     ["Desc"] = "开启/关闭飞行",
     ["Callback"] = function(on)
-        kbPlayDing()
-        kbNotify("飞行", on and "已开启" or "已关闭", 2)
         if _flyConn then _flyConn:Disconnect(); _flyConn = nil end
         local char = LocalPlayer.Character
         local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -632,7 +591,7 @@ do
         if not target or target == LocalPlayer then return end
         local myRoot = getRoot(LocalPlayer)
         local tRoot = getRoot(target)
-        if not myRoot or not tRoot then kbNotify("传送", "角色未就绪", 2); return end
+        if not myRoot or not tRoot then return end
         local pos = tRoot.Position
         local look = tRoot.CFrame.LookVector
         local flat = Vector3.new(look.X, 0, look.Z)
@@ -661,7 +620,6 @@ do
         ["Title"] = "传送最近玩家",
         ["Desc"] = "传送到离你最近的玩家",
         ["Callback"] = function()
-            kbPlayDing()
             local myRoot = getRoot(LocalPlayer)
             if not myRoot then return end
             local nearest, best = nil, math.huge
@@ -674,12 +632,7 @@ do
                     end
                 end
             end
-            if nearest then
-                tpToPlayer(nearest)
-                kbNotify("传送", "已传送到 " .. nearest.Name, 2)
-            else
-                kbNotify("传送", "无其他玩家", 2)
-            end
+            if nearest then tpToPlayer(nearest) end
         end
     })
 
@@ -689,7 +642,6 @@ do
         ["Values"] = getPlayerNames(),
         ["Value"] = "--",
         ["Callback"] = function(val)
-            kbPlayDing()
             if val and val ~= "--" then selectedName = val else selectedName = nil end
         end
     })
@@ -698,15 +650,12 @@ do
         ["Title"] = "确定传送到此人",
         ["Desc"] = "传送到下拉框选中的玩家",
         ["Callback"] = function()
-            kbPlayDing()
             local target = selectedName and Players:FindFirstChild(selectedName)
             if not target then
-                kbNotify("传送", "请先选择在线玩家", 2)
                 refreshDropdown()
                 return
             end
             tpToPlayer(target)
-            kbNotify("传送", "已传送到 " .. target.Name, 2)
         end
     })
 
@@ -726,8 +675,6 @@ Tab_General:Toggle({
     ["Title"] = "夜视",
     ["Desc"] = "提亮场景亮度",
     ["Callback"] = function(Value)
-        kbPlayDing()
-        kbNotify("夜视", Value and "已开启" or "已关闭", 2)
         if Value then
             if not NightVisionState.Originals then
                 NightVisionState.Originals = {
@@ -777,8 +724,6 @@ Tab_General:Toggle({
     ["Title"] = "穿墙",
     ["Desc"] = "穿墙",
     ["Callback"] = function(Value)
-        kbPlayDing()
-        kbNotify("穿墙", Value and "已开启" or "已关闭", 2)
         if Value then
             if _G.__noclipConn then _G.__noclipConn:Disconnect() end
             _G.__noclipConn = RunService.Stepped:Connect(function()
@@ -805,8 +750,6 @@ Tab_General:Toggle({
     ["Title"] = "无限跳",
     ["Desc"] = "无限跳",
     ["Callback"] = function(Value)
-        kbPlayDing()
-        kbNotify("无限跳", Value and "已开启" or "已关闭", 2)
         if Value then
             if _G.__infJumpConn then _G.__infJumpConn:Disconnect() end
             _G.__infJumpConn = UserInputService.JumpRequest:Connect(function()
@@ -826,8 +769,6 @@ Tab_General:Toggle({
     ["Title"] = "透视",
     ["Desc"] = "方框+名称+距离+高亮",
     ["Callback"] = function(Value)
-        kbPlayDing()
-        kbNotify("透视", Value and "已开启" or "已关闭", 2)
         local espColor = Color3.fromRGB(0, 255, 0)
         local function ClearESP()
             if _G.__espConn then _G.__espConn:Disconnect(); _G.__espConn = nil end
@@ -881,7 +822,7 @@ Tab_General:Toggle({
                                 local distText = Drawing.new("Text")
                                 distText.Size = 14
                                 distText.Center = true
-                                                                distText.Outline = true
+                                distText.Outline = true
                                 distText.Color = espColor
                                 distText.Font = 2
 
@@ -965,18 +906,13 @@ Tabs.MainTab = Window:Tab({ ["Locked"] = false, ["Title"] = " 次要" })
 Tabs.MainTab:Button({
     Title = "甩飞全部人",
     Callback = function()
-        kbPlayDing()
-        kbNotify("甩飞", "开始甩飞所有玩家...", 3)
         task.spawn(function()
-            local count = 0
             for _, p in ipairs(Players:GetPlayers()) do
                 if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
                     powerfulFling(p)
-                    count = count + 1
                     task.wait(0.5)
                 end
             end
-            kbNotify("甩飞完成", "共甩飞 " .. tostring(count) .. " 个玩家", 3)
         end)
     end
 })
@@ -985,8 +921,6 @@ Tabs.MainTab:Toggle({
     Title = "碰飞",
     Value = false,
     Callback = function(state)
-        kbPlayDing()
-        kbNotify("碰飞", state and "已开启，别人碰到你将被瞬间弹飞" or "已关闭", 3)
         getgenv().kbTouchFlingOn = state
         if state then
             if not getgenv().kbOldFPDH then getgenv().kbOldFPDH = workspace.FallenPartsDestroyHeight end
@@ -1018,26 +952,17 @@ Tabs.MainTab:Toggle({
 Tabs.MainTab:Button({
     Title = "甩飞最近的人",
     Callback = function()
-        kbPlayDing()
         local nearest = nil
         local minDist = math.huge
         local myPos = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character.HumanoidRootPart.Position
-        if not myPos then
-            kbNotify("甩飞", "你的角色未加载", 3)
-            return
-        end
+        if not myPos then return end
         for _, p in ipairs(Players:GetPlayers()) do
             if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
                 local dist = (p.Character.HumanoidRootPart.Position - myPos).Magnitude
                 if dist < minDist then minDist = dist; nearest = p end
             end
         end
-        if nearest then
-            kbNotify("甩飞", "正在甩飞 " .. nearest.Name, 3)
-            task.spawn(function() powerfulFling(nearest) end)
-        else
-            kbNotify("甩飞", "未找到其他玩家", 3)
-        end
+        if nearest then task.spawn(function() powerfulFling(nearest) end) end
     end
 })
 
@@ -1045,7 +970,6 @@ flingDropdown = Tabs.MainTab:Dropdown({
     Title = "选定甩飞玩家",
     Values = getOtherPlayerNames(),
     Callback = function(name)
-        kbPlayDing()
         if not name or name == "--" then currentFlingTarget = nil; return end
         for _, p in ipairs(Players:GetPlayers()) do
             if p.Name == name and p ~= LocalPlayer then
@@ -1059,14 +983,10 @@ flingDropdown = Tabs.MainTab:Dropdown({
 Tabs.MainTab:Button({
     Title = "确定执行甩飞",
     Callback = function()
-        kbPlayDing()
         if currentFlingTarget and currentFlingTarget.Parent then
-            kbNotify("甩飞", "已选定 " .. currentFlingTarget.Name .. "，开始甩飞", 3)
             task.spawn(function() powerfulFling(currentFlingTarget) end)
             currentFlingTarget = nil
             pcall(function() flingDropdown:Select(nil) end)
-        else
-            kbNotify("甩飞", "请先选择玩家", 3)
         end
     end
 })
@@ -1076,8 +996,6 @@ Tabs.MainTab:Toggle({
     Title = "循环甩飞",
     Value = false,
     Callback = function(state)
-        kbPlayDing()
-        kbNotify("循环甩飞", state and "已开启，将持续甩飞选定目标" or "已关闭", 3)
         loopFlingOn = state
         if state then
             task.spawn(function()
@@ -1095,8 +1013,6 @@ Tabs.MainTab:Toggle({
 Tabs.MainTab:Button({
     Title = "祖国人汉化",
     Callback = function()
-        kbPlayDing()
-        kbNotify("祖国人汉化", "正在加载中...", 5)
         task.spawn(function()
             loadstring(game:HttpGet("https://raw.githubusercontent.com/kongbaNB/-/refs/heads/main/祖国人汉化"))()
         end)
@@ -1106,8 +1022,6 @@ Tabs.MainTab:Button({
 Tabs.MainTab:Button({
     Title = "飞踢脚本汉化（执行有点慢耐心等待）",
     Callback = function()
-        kbPlayDing()
-        kbNotify("飞踢脚本汉化", "正在加载中...执行有点慢耐心等待", 5)
         task.spawn(function()
             loadstring(game:HttpGet("https://raw.githubusercontent.com/kongbaNB/-/refs/heads/main/飞踢脚本汉化"))()
         end)
@@ -1117,8 +1031,6 @@ Tabs.MainTab:Button({
 Tabs.MainTab:Button({
     Title = "自瞄",
     Callback = function()
-        kbPlayDing()
-        kbNotify("自瞄", "正在加载中...", 5)
         task.spawn(function()
             loadstring(game:HttpGet("https://raw.githubusercontent.com/kongbaNB/9178/refs/heads/main/自瞄"))()
         end)
@@ -1129,10 +1041,8 @@ Tabs.MainTab:Toggle({
     Title = "防甩飞",
     Value = false,
     Callback = function(state)
-        kbPlayDing()
         AntiFlingEnabled = state
         if state then startAntiFling() else stopAntiFling() end
-        kbNotify("防甩飞", state and "已开启" or "已关闭", 3)
     end
 })
 
@@ -1174,7 +1084,6 @@ local kbAutoInteract = {
                     if count % 40 == 0 then task.wait() end
                 end
             end
-            kbNotify("全图交互", "已交互 " .. tostring(count) .. " 个对象", 3)
         end)
     end,
     Start = function(self)
@@ -1197,10 +1106,8 @@ Tabs.MainTab:Toggle({
     Title = "自动交互",
     Value = false,
     Callback = function(state)
-        kbPlayDing()
         kbAutoInteract.On = state
         if state then kbAutoInteract:Start() else kbAutoInteract:Stop() end
-        kbNotify("自动交互", state and "已开启" or "已关闭", 3)
     end
 })
 
@@ -1222,8 +1129,6 @@ Tabs.MainTab:Input({
             if v > 100 then v = 100 end
             if v < 1 then v = 1 end
             kbAutoInteract.Range = v
-            kbPlayDing()
-            kbNotify("交互范围", "已设置为 " .. v, 2)
         end
     end
 })
@@ -1231,8 +1136,6 @@ Tabs.MainTab:Input({
 Tabs.MainTab:Button({
     Title = "全图交互",
     Callback = function()
-        kbPlayDing()
-        kbNotify("全图交互", "正在全图交互中...", 3)
         kbAutoInteract:FullMap()
     end
 })
@@ -1260,15 +1163,12 @@ end
 
 local function startImpersonate(targetName)
     local target = Players:FindFirstChild(targetName)
-    if not target or not target.Character then
-        kbNotify("错误", "目标玩家不存在或角色未加载", 3)
-        return
-    end
+    if not target or not target.Character then return end
     resetImpersonate()
     task.wait(0.2)
     local targetChar = target.Character
     local realChar = LocalPlayer.Character
-    if not realChar then kbNotify("错误", "你的角色未加载", 3); return end
+    if not realChar then return end
     impersonateRealChar = realChar
     targetChar.Archivable = true
     local clone = targetChar:Clone()
@@ -1325,7 +1225,6 @@ local function startImpersonate(targetName)
             end
         end
     end)
-    kbNotify("成功", "已伪装成: " .. targetName, 3)
 end
 
 ImpersonateDropdown = Tabs.MainTab:Dropdown({
@@ -1333,7 +1232,6 @@ ImpersonateDropdown = Tabs.MainTab:Dropdown({
     Multi = false,
     Values = getOtherPlayerNames(),
     Callback = function(value)
-        kbPlayDing()
         selectedImpersonateName = value or ""
     end
 })
@@ -1341,11 +1239,8 @@ ImpersonateDropdown = Tabs.MainTab:Dropdown({
 Tabs.MainTab:Button({
     Title = "变身成他人（栽赃）",
     Callback = function()
-        kbPlayDing()
         if selectedImpersonateName ~= "" and selectedImpersonateName ~= "--" and Players:FindFirstChild(selectedImpersonateName) then
             startImpersonate(selectedImpersonateName)
-        else
-            kbNotify("提示", "请先选择一名在线玩家", 3)
         end
     end
 })
@@ -1353,13 +1248,11 @@ Tabs.MainTab:Button({
 Tabs.MainTab:Button({
     Title = "取消伪装",
     Callback = function()
-        kbPlayDing()
         resetImpersonate()
-        kbNotify("提示", "已取消伪装", 2)
     end
 })
 
--- 灵魂出窍
+-- 灵魂出窍辅助
 local kbSoulOn = false
 local kbSoulNoReturn = false
 local kbSoulOriginCF = nil
@@ -1405,16 +1298,10 @@ end
 local function kbInvSetup()
     if kbInvFakeChar and kbInvFakeChar.Parent then return true end
     local char = LocalPlayer.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then
-        kbNotify("提示", "角色未加载", 3)
-        return false
-    end
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return false end
     pcall(function() char.Archivable = true end)
     local ok, clone = pcall(function() return char:Clone() end)
-    if not ok or not clone then
-        kbNotify("提示", "克隆失败，当前注入器不支持", 3)
-        return false
-    end
+    if not ok or not clone then return false end
     kbInvOldFPDH = workspace.FallenPartsDestroyHeight
     workspace.FallenPartsDestroyHeight = 0/0
     kbInvRealChar = char
@@ -1469,16 +1356,12 @@ local function kbInvCheckRestore()
     end
 end
 
--- 次页签（灵魂与特效）
-Tabs.SecondaryTab = Window:Tab({ ["Locked"] = false, ["Title"] = " 灵魂与特效" })
-
-kbInvToggles[1] = Tabs.SecondaryTab:Toggle({
+-- 灵魂与特效（已并入次要 tab）
+kbInvToggles[1] = Tabs.MainTab:Toggle({
     Title = "灵魂出窍",
     Desc = "留下本体在原地",
     Value = false,
     Callback = function(state)
-        kbPlayDing()
-        kbNotify("灵魂出窍", state and "已开启" or "已关闭", 3)
         if state then
             if not kbInvSetup() then
                 pcall(function() kbInvToggles[1]:Set(false) end)
@@ -1512,33 +1395,29 @@ kbInvToggles[1] = Tabs.SecondaryTab:Toggle({
     end,
 })
 
-Tabs.SecondaryTab:Toggle({
+Tabs.MainTab:Toggle({
     Title = "灵魂出窍关闭时不回原点",
     Value = false,
     Callback = function(state)
-        kbPlayDing()
         kbSoulNoReturn = state
-        kbNotify("灵魂出窍关闭时不回原点", state and "已开启" or "已关闭", 3)
     end,
 })
 
-Tabs.SecondaryTab:Toggle({
+Tabs.MainTab:Toggle({
     Title = "原地旋转",
     Value = false,
     Callback = function(state)
-        kbPlayDing()
         SpinEnabled = state
         if state then startSpin() else stopSpin() end
-        kbNotify("原地旋转", state and "已开启" or "已关闭", 3)
     end,
 })
 
-Tabs.SecondaryTab:Slider({
+Tabs.MainTab:Slider({
     Title = "旋转速度",
     Value = { Min = 1, Max = 10000, Default = 360 },
     Callback = function(value)
         SpinSpeed = value
-    end
+    end,
 })
 
 -- 踏空行走
@@ -1558,12 +1437,10 @@ do
         airWalkLockedY = nil
         airWalkLastPos = nil
     end
-    Tabs.SecondaryTab:Toggle({
+    Tabs.MainTab:Toggle({
         Title = "踏空行走",
         Value = false,
         Callback = function(state)
-            kbPlayDing()
-            kbNotify("踏空行走", state and "已开启" or "已关闭", 3)
             if not state then
                 stopAirWalk()
                 return
@@ -1572,10 +1449,7 @@ do
             local char = LocalPlayer.Character
             local root = char and char:FindFirstChild("HumanoidRootPart")
             local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if not root or not hum then
-                kbNotify("踏空行走", "未找到人物，开启失败", 3)
-                return
-            end
+            if not root or not hum then return end
             airWalkEnabled = true
             airWalkLockedY = root.Position.Y
             airWalkConn = RunService.Heartbeat:Connect(function()
@@ -1757,4 +1631,4 @@ task.spawn(function()
         refreshPlayerDropdown(flingDropdown)
         refreshPlayerDropdown(ImpersonateDropdown)
     end
-end)        
+end)
