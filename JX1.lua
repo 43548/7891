@@ -18,12 +18,6 @@ local function GetCamera()
     return Workspace.CurrentCamera
 end
 
--- 音效（已停用）
-function kbPlayDing() end
-
--- 弹窗提示（已停用）
-function kbNotify(title, content, duration) end
-
 -- 安全加载 UI 库
 local UI_Library_URL = "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"
 local Library
