@@ -12,6 +12,8 @@ local SoundService = game:GetService("SoundService")
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
+local Window -- 前向声明，kbNotify 依赖
+
 local function GetCamera()
     return Workspace.CurrentCamera
 end
@@ -32,6 +34,10 @@ end
 
 -- 弹窗提示
 function kbNotify(title, content, duration)
+    if not Window then
+        warn("[" .. tostring(title) .. "] " .. tostring(content))
+        return
+    end
     local ok = pcall(function()
         Window:Notify({
             Title = title,
@@ -99,7 +105,7 @@ local BG_ASSET = ResolveBg(BG_URL)
 warn("[JX] BG_ASSET =", tostring(BG_ASSET))
 
 -- 创建窗口
-local Window = Library:CreateWindow({
+Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
     ["Title"] = "JX Hub",
     ["Author"] = "作者：无解",
@@ -220,6 +226,26 @@ local selectedImpersonateName = ""
 local AntiFlingEnabled = false
 local SpinEnabled = false
 local SpinSpeed = 360
+
+-- 玩家下拉框工具
+local function getOtherPlayerNames()
+    local list = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then table.insert(list, p.Name) end
+    end
+    if #list == 0 then list = { "--" } end
+    return list
+end
+
+local function refreshPlayerDropdown(dd)
+    if not dd then return end
+    local list = getOtherPlayerNames()
+    if type(dd.SetValues) == "function" then
+        pcall(function() dd:SetValues(list) end)
+    elseif type(dd.Refresh) == "function" then
+        pcall(function() dd:Refresh(list) end)
+    end
+end
 
 -- 甩飞函数
 local function powerfulFling(p)
@@ -855,7 +881,7 @@ Tab_General:Toggle({
                                 local distText = Drawing.new("Text")
                                 distText.Size = 14
                                 distText.Center = true
-                                distText.Outline = true
+                                                                distText.Outline = true
                                 distText.Color = espColor
                                 distText.Font = 2
 
@@ -1017,10 +1043,10 @@ Tabs.MainTab:Button({
 
 flingDropdown = Tabs.MainTab:Dropdown({
     Title = "选定甩飞玩家",
-    Values = {},
+    Values = getOtherPlayerNames(),
     Callback = function(name)
         kbPlayDing()
-        if currentFlingTarget and currentFlingTarget.Name == name then return end
+        if not name or name == "--" then currentFlingTarget = nil; return end
         for _, p in ipairs(Players:GetPlayers()) do
             if p.Name == name and p ~= LocalPlayer then
                 currentFlingTarget = p
@@ -1045,15 +1071,17 @@ Tabs.MainTab:Button({
     end
 })
 
+local loopFlingOn = false
 Tabs.MainTab:Toggle({
     Title = "循环甩飞",
     Value = false,
     Callback = function(state)
         kbPlayDing()
         kbNotify("循环甩飞", state and "已开启，将持续甩飞选定目标" or "已关闭", 3)
+        loopFlingOn = state
         if state then
             task.spawn(function()
-                while state do
+                while loopFlingOn do
                     if currentFlingTarget and currentFlingTarget.Parent and currentFlingTarget.Character then
                         pcall(function() powerfulFling(currentFlingTarget) end)
                     end
@@ -1303,10 +1331,10 @@ end
 ImpersonateDropdown = Tabs.MainTab:Dropdown({
     Title = "选择要伪装成的玩家",
     Multi = false,
-    Values = {},
+    Values = getOtherPlayerNames(),
     Callback = function(value)
         kbPlayDing()
-        selectedImpersonateName = value
+        selectedImpersonateName = value or ""
     end
 })
 
@@ -1314,10 +1342,10 @@ Tabs.MainTab:Button({
     Title = "变身成他人（栽赃）",
     Callback = function()
         kbPlayDing()
-        if selectedImpersonateName ~= "" then
+        if selectedImpersonateName ~= "" and selectedImpersonateName ~= "--" and Players:FindFirstChild(selectedImpersonateName) then
             startImpersonate(selectedImpersonateName)
         else
-            kbNotify("提示", "请先选择一名玩家", 3)
+            kbNotify("提示", "请先选择一名在线玩家", 3)
         end
     end
 })
@@ -1447,7 +1475,7 @@ Tabs.SecondaryTab = Window:Tab({ ["Locked"] = false, ["Title"] = " 灵魂与特�
 kbInvToggles[1] = Tabs.SecondaryTab:Toggle({
     Title = "灵魂出窍",
     Desc = "留下本体在原地",
-    Default = false,
+    Value = false,
     Callback = function(state)
         kbPlayDing()
         kbNotify("灵魂出窍", state and "已开启" or "已关闭", 3)
@@ -1486,7 +1514,7 @@ kbInvToggles[1] = Tabs.SecondaryTab:Toggle({
 
 Tabs.SecondaryTab:Toggle({
     Title = "灵魂出窍关闭时不回原点",
-    Default = false,
+    Value = false,
     Callback = function(state)
         kbPlayDing()
         kbSoulNoReturn = state
@@ -1502,19 +1530,16 @@ Tabs.SecondaryTab:Toggle({
         SpinEnabled = state
         if state then startSpin() else stopSpin() end
         kbNotify("原地旋转", state and "已开启" or "已关闭", 3)
-    end
+    end,
 })
 
 Tabs.SecondaryTab:Slider({
-    Title = "旋转速度 (当前: 360)",
+    Title = "旋转速度",
     Value = { Min = 1, Max = 10000, Default = 360 },
-    Callback = function(value) pendingSliderValues["spinspeed"] = value end
+    Callback = function(value)
+        SpinSpeed = value
+    end
 })
-sliderReleaseActions["spinspeed"] = function(speed)
-    kbPlayDing()
-    SpinSpeed = speed
-    kbNotify("旋转速度", "已设置为：" .. speed .. " 度/秒", 2)
-end
 
 -- 踏空行走
 do
@@ -1527,6 +1552,7 @@ do
         if airWalkPlatform then pcall(function() airWalkPlatform:Destroy() end); airWalkPlatform = nil end
     end
     local function stopAirWalk()
+        airWalkEnabled = false
         if airWalkConn then airWalkConn:Disconnect(); airWalkConn = nil end
         destroyAirWalkPlatform()
         airWalkLockedY = nil
@@ -1538,52 +1564,66 @@ do
         Callback = function(state)
             kbPlayDing()
             kbNotify("踏空行走", state and "已开启" or "已关闭", 3)
-            airWalkEnabled = state
-            if state then
-                local char = LocalPlayer.Character
-                local root = char and char:FindFirstChild("HumanoidRootPart")
-                local hum = char and char:FindFirstChildOfClass("Humanoid")
-                if not root or not hum then
-                    kbNotify("踏空行走", "未找到人物，开启失败", 3)
-                    airWalkEnabled = false
-                    return
-                end
-                airWalkLockedY = root.Position.Y
-                local footOffset = (hum.HipHeight or 2) + root.Size.Y / 2
-                airWalkConn = RunService.Heartbeat:Connect(function()
-                    if not airWalkEnabled then return end
-                    local char2 = LocalPlayer.Character
-                    local root2 = char2 and char2:FindFirstChild("HumanoidRootPart")
-                    if not root2 then destroyAirWalkPlatform(); airWalkLastPos = nil; return end
-                    local pos = root2.Position
-                    if math.abs(pos.Y - airWalkLockedY) > 3 then destroyAirWalkPlatform(); airWalkLastPos = nil; return end
-                    if airWalkLastPos and (Vector2.new(pos.X, pos.Z) - Vector2.new(airWalkLastPos.X, airWalkLastPos.Z)).Magnitude < 0.5 then return end
-                    destroyAirWalkPlatform()
-                    local platform = Instance.new("Part")
-                    platform.Name = "AirWalkPlatform"
-                    platform.Size = Vector3.new(6, 1, 6)
-                    platform.Anchored = true
-                    platform.CanCollide = true
+            if not state then
+                stopAirWalk()
+                return
+            end
+            stopAirWalk()
+            local char = LocalPlayer.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if not root or not hum then
+                kbNotify("踏空行走", "未找到人物，开启失败", 3)
+                return
+            end
+            airWalkEnabled = true
+            airWalkLockedY = root.Position.Y
+            airWalkConn = RunService.Heartbeat:Connect(function()
+                if not airWalkEnabled then return end
+                local char2 = LocalPlayer.Character
+                local root2 = char2 and char2:FindFirstChild("HumanoidRootPart")
+                if not root2 then destroyAirWalkPlatform(); airWalkLastPos = nil; return end
+                local pos = root2.Position
+                if math.abs(pos.Y - airWalkLockedY) > 3 then destroyAirWalkPlatform(); airWalkLastPos = nil; return end
+                if airWalkLastPos and (Vector2.new(pos.X, pos.Z) - Vector2.new(airWalkLastPos.X, airWalkLastPos.Z)).Magnitude < 0.5 then return end
+                destroyAirWalkPlatform()
+                local platform = Instance.new("Part")
+                platform.Name = "AirWalkPlatform"
+                platform.Size = Vector3.new(6, 1, 6)
+                platform.Anchored = true
+                platform.CanCollide = true
+                platform.Transparency = 0.3
+                platform.CFrame = CFrame.new(Vector3.new(pos.X, airWalkLockedY - 3, pos.Z))
+                platform.Parent = workspace
+                airWalkPlatform = platform
+                airWalkLastPos = pos
+            end)
+        end
+    })
+end
 
-                                -- 蓝色边框
+-- 蓝色边框
 task.spawn(function()
     for i = 1, 30 do
         task.wait(0.1)
         local main = FindMainContainer()
         if main then
-            local stroke = Instance.new("UIStroke")
-            stroke.Name = "JX_BlueBorder"
-            stroke.Color = Color3.fromRGB(0, 170, 255)
-            stroke.Thickness = 1.5
-            stroke.Parent = main
+            if not main:FindFirstChild("JX_BlueBorder") then
+                local stroke = Instance.new("UIStroke")
+                stroke.Name = "JX_BlueBorder"
+                stroke.Color = Color3.fromRGB(0, 170, 255)
+                stroke.Thickness = 1.5
+                stroke.Parent = main
+            end
             break
         end
     end
 end)
 
+-- 顶栏徽章
 do
-    local TOPBAR_OFFSET_X = 165   -- 胶囊距离顶栏左边缘的偏移，被标题挡住就调大，偏右就调小
-    local TOPBAR_BADGE_H  = 22
+    local TOPBAR_OFFSET_X = 165
+    local TOPBAR_BADGE_H = 22
 
     local function findTitleBar(container)
         if Window and Window.UIElements then
@@ -1708,4 +1748,13 @@ do
             end
         end)
     end)
-                                    end
+end
+
+-- 玩家下拉框刷新
+task.spawn(function()
+    while true do
+        task.wait(2)
+        refreshPlayerDropdown(flingDropdown)
+        refreshPlayerDropdown(ImpersonateDropdown)
+    end
+end)        
