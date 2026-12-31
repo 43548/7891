@@ -3,14 +3,8 @@ local Players          = game:GetService("Players")
 local Workspace        = game:GetService("Workspace")
 local Lighting         = game:GetService("Lighting")
 local RunService       = game:GetService("RunService")
-local TeleportService  = game:GetService("TeleportService")
-local HttpService      = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
-local StarterGui       = game:GetService("StarterGui")
-local SoundService     = game:GetService("SoundService")
-
-local LocalPlayer = Players.LocalPlayer
-local Camera = Workspace.CurrentCamera
+local LocalPlayer      = Players.LocalPlayer
 
 local Window
 
@@ -39,19 +33,54 @@ do
     Library = res
 end
 
--- 创建窗口（底图改用代码直接绘制，避免图床链接失效与卡顿）
+-- GitHub 原始直链 + jsDelivr 备用直链
+local BG_URLS = {
+    "https://raw.githubusercontent.com/43548/kkk/main/IMG_1248.jpeg",
+    "https://cdn.jsdelivr.net/gh/43548/kkk@main/IMG_1248.jpeg",
+}
+
+local function ResolveBg()
+    if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then
+        warn("[JX] 执行器不支持 writefile/getcustomasset，无法加载外链底图")
+        return nil
+    end
+    for _, url in ipairs(BG_URLS) do
+        local ok, body = pcall(function()
+            return game:HttpGet(url, true)
+        end)
+        if ok and type(body) == "string" and #body > 0 then
+            local name = "jx_bg.jpeg"
+            local wrote = pcall(writefile, name, body)
+            if wrote then
+                local ok2, asset = pcall(getcustomasset, name)
+                if ok2 and asset then
+                    return asset
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local BG_ASSET = ResolveBg()
+warn("[JX] BG_ASSET =", tostring(BG_ASSET))
+
+-- 创建窗口
 Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
     ["Title"] = "JX Hub",
     ["Author"] = "作者：无解",
     ["Icon"] = "rbxassetid://7734068321",
+    Size = UDim2.fromOffset(580, 460),
+    Resizable = true,
     HideSearchBar = false,
-    BackgroundImageTransparency = 1,
+    ["Background"] = BG_ASSET,
+    BackgroundImageTransparency = 0.25,
     User = {
         Enabled = true,
         Anonymous = false,
         Callback = function()
-            local p = game.Players.LocalPlayer
+            local p = Players.LocalPlayer
             print("用户名: " .. p.Name)
             print("显示名: " .. p.DisplayName)
             print("用户ID: " .. p.UserId)
@@ -59,44 +88,64 @@ Window = Library:CreateWindow({
     }
 })
 
+-- 安全查找主容器，不破坏 WindUI 内部布局
 local function FindMainContainer()
-    local container = nil
     if Window and Window.UIElements then
-        container = Window.UIElements.Main or Window.UIElements.MainContainer
+        local c = Window.UIElements.Main or Window.UIElements.MainContainer or Window.UIElements.Window
+        if c and c:IsA("GuiObject") and c.AbsoluteSize.X >= 300 and c.AbsoluteSize.Y >= 240 then
+            return c
+        end
     end
-    if not container then
-        local root = game:GetService("CoreGui")
-        local folder = root:FindFirstChild("MyTestHub") or root
-        for _, v in ipairs(folder:GetDescendants()) do
-            if v:IsA("Frame") and (v.Name == "Main" or v.Name == "MainFrame" or v.Name == "Window") then
-                container = v
-                break
+    local best, bestArea = nil, 0
+    local roots = { game:GetService("CoreGui") }
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    if pg then table.insert(roots, pg) end
+
+    for _, root in ipairs(roots) do
+        if root then
+            local folder = root:FindFirstChild("MyTestHub") or root
+            for _, v in ipairs(folder:GetDescendants()) do
+                if v:IsA("Frame") then
+                    local sz = v.AbsoluteSize
+                    local area = sz.X * sz.Y
+                    if sz.X >= 300 and sz.Y >= 240 and area > bestArea then
+                        best = v
+                        bestArea = area
+                    end
+                end
             end
         end
     end
-    return container
+    return best
 end
 
--- 底图兜底：纯代码绘制黑底「JX脚本」发光字
+-- 底图兜底：仅在 WindUI 原生未加载底图时补一张，不改其他控件透明度与 ZIndex
 task.spawn(function()
-    local container = nil
-    for i = 1, 40 do
+    if not BG_ASSET then return end
+    local container
+    for _ = 1, 40 do
         container = FindMainContainer()
         if container then break end
         task.wait(0.1)
     end
     if not container then return end
+    if container:FindFirstChild("JX_Background") then return end
 
-    local oldBg = container:FindFirstChild("JX_Background")
-    if oldBg then oldBg:Destroy() end
+    for _, d in ipairs(container:GetDescendants()) do
+        if d:IsA("ImageLabel") and d.Image == BG_ASSET then
+            return
+        end
+    end
 
-    local bg = Instance.new("Frame")
+    local bg = Instance.new("ImageLabel")
     bg.Name = "JX_Background"
-    bg.BackgroundColor3 = Color3.fromRGB(7, 8, 10)
-    bg.BorderSizePixel = 0
+    bg.Image = BG_ASSET
+    bg.BackgroundTransparency = 1
+    bg.ImageTransparency = 0.25
     bg.Size = UDim2.fromScale(1, 1)
     bg.Position = UDim2.fromScale(0, 0)
     bg.ZIndex = 0
+    bg.ScaleType = Enum.ScaleType.Crop
     bg.ClipsDescendants = true
     bg.Parent = container
 
@@ -104,64 +153,6 @@ task.spawn(function()
     local mainCorner = container:FindFirstChildOfClass("UICorner")
     bgCorner.CornerRadius = mainCorner and mainCorner.CornerRadius or UDim.new(0, 10)
     bgCorner.Parent = bg
-
-    local title = Instance.new("TextLabel")
-    title.Name = "Title"
-    title.BackgroundTransparency = 1
-    title.AnchorPoint = Vector2.new(0.5, 0.5)
-    title.Position = UDim2.fromScale(0.5, 0.44)
-    title.Size = UDim2.fromScale(0.9, 0.28)
-    title.Font = Enum.Font.GothamBlack
-    title.Text = "JX脚本"
-    title.TextSize = 58
-    title.TextColor3 = Color3.fromRGB(235, 245, 255)
-    title.ZIndex = 1
-    title.Parent = bg
-
-    local titleGrad = Instance.new("UIGradient")
-    titleGrad.Rotation = 90
-    titleGrad.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 255, 255)),
-        ColorSequenceKeypoint.new(0.45, Color3.fromRGB(185, 220, 255)),
-        ColorSequenceKeypoint.new(0.70, Color3.fromRGB(110, 165, 230)),
-        ColorSequenceKeypoint.new(1.00, Color3.fromRGB(210, 235, 255)),
-    })
-    titleGrad.Parent = title
-
-    local titleStroke = Instance.new("UIStroke")
-    titleStroke.Color = Color3.fromRGB(110, 185, 255)
-    titleStroke.Thickness = 2
-    titleStroke.Transparency = 0.15
-    titleStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-    titleStroke.Parent = title
-
-    local sub = Instance.new("TextLabel")
-    sub.Name = "SubTitle"
-    sub.BackgroundTransparency = 1
-    sub.AnchorPoint = Vector2.new(0.5, 0.5)
-    sub.Position = UDim2.fromScale(0.5, 0.63)
-    sub.Size = UDim2.fromScale(0.9, 0.1)
-    sub.Font = Enum.Font.GothamMedium
-    sub.Text = "科技不是高高在上还是服务于人民"
-    sub.TextSize = 18
-    sub.TextColor3 = Color3.fromRGB(225, 235, 245)
-    sub.ZIndex = 1
-    sub.Parent = bg
-
-    for _, desc in ipairs(container:GetDescendants()) do
-        if desc ~= bg and not desc:IsDescendantOf(bg) and desc:IsA("GuiObject") then
-            if desc.ZIndex < 1 then desc.ZIndex = 1 end
-            if desc:IsA("Frame") or desc:IsA("CanvasGroup") then
-                local s = desc.AbsoluteSize
-                local m = container.AbsoluteSize
-                if m.X > 0 and m.Y > 0 and s.X > m.X * 0.35 and s.Y > m.Y * 0.35 then
-                    if desc.BackgroundTransparency < 0.5 then
-                        desc.BackgroundTransparency = 0.55
-                    end
-                end
-            end
-        end
-    end
 end)
 
 local function ToNumber(Value, Default)
@@ -189,17 +180,7 @@ local function NotifyCopySuccess(content)
     CopyText(content)
 end
 
-local function getEnv()
-    if type(getgenv) == "function" then
-        local ok, env = pcall(getgenv)
-        if ok and env then return env end
-    end
-    return _G
-end
-
 local flingDropdown, ImpersonateDropdown
-local currentFlingTarget = nil
-local selectedImpersonateName = ""
 local AntiFlingEnabled = false
 local SpinEnabled = false
 local SpinSpeed = 360
@@ -507,7 +488,7 @@ Tab_General:Toggle({
     end
 })
 
--- 飞行功能（重写版）：BodyVelocity 抵消重力，悬停不掉落
+-- 飞行功能：BodyVelocity 悬停版
 local _flySpeed = 5
 local _flyConn = nil
 local _flyBV = nil
@@ -622,7 +603,7 @@ Tab_General:Toggle({
     end
 })
 
--- 玩家传送（主要页）
+-- 玩家传送
 do
     local selectedName = nil
     local dropdownObj = nil
@@ -834,6 +815,11 @@ Tab_General:Toggle({
     ["Title"] = "透视",
     ["Desc"] = "方框+名称+距离+高亮",
     ["Callback"] = function(Value)
+        if Value and type(Drawing) ~= "table" and type(Drawing) ~= "userdata" then
+            warn("[JX] 当前执行器不支持 Drawing 库")
+            return
+        end
+
         local espColor = Color3.fromRGB(0, 255, 0)
         local function ClearESP()
             if _G.__espConn then _G.__espConn:Disconnect(); _G.__espConn = nil end
@@ -874,7 +860,7 @@ Tab_General:Toggle({
                             if not _G.__espDrawings[player] then
                                 local box = Drawing.new("Square")
                                 box.Thickness = 1.5
-                                                box.Color = espColor
+                                box.Color = espColor
                                 box.Filled = false
                                 box.Transparency = 1
                                 box.Visible = false
@@ -890,7 +876,7 @@ Tab_General:Toggle({
                                 local distText = Drawing.new("Text")
                                 distText.Size = 14
                                 distText.Center = true
-                                distText.Outline = true
+                                                            distText.Outline = true
                                 distText.Color = espColor
                                 distText.Font = 2
                                 distText.Visible = false
