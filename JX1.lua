@@ -1,18 +1,18 @@
 -- 基础服务定义
-local Players = game:GetService("Players")
-local Workspace = game:GetService("Workspace")
-local Lighting = game:GetService("Lighting")
-local RunService = game:GetService("RunService")
-local TeleportService = game:GetService("TeleportService")
-local HttpService = game:GetService("HttpService")
+local Players          = game:GetService("Players")
+local Workspace        = game:GetService("Workspace")
+local Lighting         = game:GetService("Lighting")
+local RunService       = game:GetService("RunService")
+local TeleportService  = game:GetService("TeleportService")
+local HttpService      = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
-local StarterGui = game:GetService("StarterGui")
-local SoundService = game:GetService("SoundService")
+local StarterGui       = game:GetService("StarterGui")
+local SoundService     = game:GetService("SoundService")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
-local Window -- 前向声明
+local Window
 
 local function GetCamera()
     return Workspace.CurrentCamera
@@ -40,7 +40,7 @@ do
 end
 
 -- 背景图解析
-local BG_URL = "https://raw.githubusercontent.com/ylt410/Liquid-glass-script/refs/heads/main/E7B068E4-0859-420F-A6B1-AF519C804C39.png"
+local BG_URL = "https://beeimg.us.ci/temp/3f44b10eee67a37fb3da7d722ff8beb6.jpeg"
 
 local function ResolveBg(url)
     if not url or url == "" then return nil end
@@ -52,7 +52,7 @@ local function ResolveBg(url)
             return game:HttpGet(url)
         end)
         if ok and type(body) == "string" and #body > 0 then
-            local name = "jx_bg.png"
+            local name = "jx_bg.jpeg"
             local wrote = pcall(function()
                 writefile(name, body)
             end)
@@ -85,10 +85,10 @@ Window = Library:CreateWindow({
         Enabled = true,
         Anonymous = false,
         Callback = function()
-            local player = game.Players.LocalPlayer
-            print("用户名: " .. player.Name)
-            print("显示名: " .. player.DisplayName)
-            print("用户ID: " .. player.UserId)
+            local p = game.Players.LocalPlayer
+            print("用户名: " .. p.Name)
+            print("显示名: " .. p.DisplayName)
+            print("用户ID: " .. p.UserId)
         end
     }
 })
@@ -184,17 +184,21 @@ local function NotifyCopySuccess(content)
     CopyText(content)
 end
 
--- 通用工具变量
-local pendingSliderValues = {}
-local sliderReleaseActions = {}
-local flingDropdown, ImpersonateDropdown, lockDropdown, harassDropdown, tpDropdown
+local function getEnv()
+    if type(getgenv) == "function" then
+        local ok, env = pcall(getgenv)
+        if ok and env then return env end
+    end
+    return _G
+end
+
+local flingDropdown, ImpersonateDropdown
 local currentFlingTarget = nil
 local selectedImpersonateName = ""
 local AntiFlingEnabled = false
 local SpinEnabled = false
 local SpinSpeed = 360
 
--- 玩家下拉框工具
 local function getOtherPlayerNames()
     local list = {}
     for _, p in ipairs(Players:GetPlayers()) do
@@ -214,7 +218,6 @@ local function refreshPlayerDropdown(dd)
     end
 end
 
--- 甩飞函数
 local function powerfulFling(p)
     if not p or p == LocalPlayer then return end
     local char = p.Character
@@ -239,7 +242,6 @@ local function powerfulFling(p)
     end)
 end
 
--- 防甩飞
 local AntiFlingConn = nil
 local function startAntiFling()
     if AntiFlingConn then AntiFlingConn:Disconnect() end
@@ -259,7 +261,6 @@ local function stopAntiFling()
     if AntiFlingConn then AntiFlingConn:Disconnect(); AntiFlingConn = nil end
 end
 
--- 原地旋转
 local SpinConn = nil
 local function startSpin()
     if SpinConn then SpinConn:Disconnect() end
@@ -283,7 +284,7 @@ end
 local Tab_Info = Window:Tab({ ["Locked"] = false, ["Title"] = " 简介" })
 Tab_Info:Paragraph({
     ["Title"] = "作者：无解\n帮助者：AI",
-    ["Desc"] = "支持服务器：\n1.黑暗欺骗\n2.森林中的99夜\n3.速度传奇\n4.力量传奇\n4.doors"
+    ["Desc"] = "支持服务器：\n1.黑暗欺骗\n2.森林中的99夜\n3.速度传奇\n4.力量传奇\n5.doors"
 })
 
 -------------------------------------------------------------------------
@@ -501,8 +502,17 @@ Tab_General:Toggle({
     end
 })
 
+-- 飞行功能（重写版）：用 BodyVelocity 抵消重力，静止时锁定悬停不掉落
 local _flySpeed = 5
 local _flyConn = nil
+local _flyBV = nil
+
+local function destroyFlyVelocity()
+    if _flyBV then
+        pcall(function() _flyBV:Destroy() end)
+        _flyBV = nil
+    end
+end
 
 Tab_General:Input({
     ["Title"] = "飞行速度",
@@ -520,33 +530,89 @@ Tab_General:Toggle({
     ["Desc"] = "开启/关闭飞行",
     ["Callback"] = function(on)
         if _flyConn then _flyConn:Disconnect(); _flyConn = nil end
+        destroyFlyVelocity()
+
         local char = LocalPlayer.Character
         local root = char and char:FindFirstChild("HumanoidRootPart")
-        if root then root.AssemblyLinearVelocity = Vector3.zero; root.Velocity = Vector3.zero end
+        if root then
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.Velocity = Vector3.zero
+        end
+
         if not on then return end
+
+        local function attachBV(r)
+            destroyFlyVelocity()
+            local bv = Instance.new("BodyVelocity")
+            bv.Name = "JX_FlyBV"
+            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            bv.Velocity = Vector3.zero
+            bv.P = 12500
+            bv.Parent = r
+            _flyBV = bv
+            return bv
+        end
+
+        if root then attachBV(root) end
 
         _flyConn = RunService.RenderStepped:Connect(function(dt)
             local c = LocalPlayer.Character
             local r = c and c:FindFirstChild("HumanoidRootPart")
             local h = c and c:FindFirstChildOfClass("Humanoid")
-            if not (r and h) then return end
+            if not (r and h and h.Health > 0) then
+                destroyFlyVelocity()
+                return
+            end
 
+            if not _flyBV or _flyBV.Parent ~= r then
+                attachBV(r)
+            end
+
+            local dir = Vector3.zero
             local mv = h.MoveDirection
-            local dir = Vector3.new(mv.X, 0, mv.Z)
-            local cam = Workspace.CurrentCamera
-            if dir.Magnitude > 0 and cam then
-                local lv = cam.CFrame.LookVector
-                local flat = Vector3.new(lv.X, 0, lv.Z)
-                if flat.Magnitude > 0.01 and dir.Unit:Dot(flat.Unit) > 0.5 then
-                    dir += Vector3.new(0, lv.Y * 1.5, 0)
+
+            if mv.Magnitude > 0.01 then
+                local flatMv = Vector3.new(mv.X, 0, mv.Z)
+                local cam = Workspace.CurrentCamera
+                if flatMv.Magnitude > 0.01 and cam then
+                    local lv = cam.CFrame.LookVector
+                    local flatCam = Vector3.new(lv.X, 0, lv.Z)
+                    if flatCam.Magnitude > 0.01 and flatMv.Unit:Dot(flatCam.Unit) > 0.5 then
+                        dir = flatMv.Unit + Vector3.new(0, lv.Y, 0)
+                    else
+                        dir = flatMv.Unit
+                    end
+                else
+                    dir = mv.Unit
+                end
+            else
+                local cam = Workspace.CurrentCamera
+                if cam then
+                    local look = cam.CFrame.LookVector
+                    local right = cam.CFrame.RightVector
+                    local wasd = Vector3.zero
+                    if UserInputService:IsKeyDown(Enum.KeyCode.W) then wasd += look end
+                    if UserInputService:IsKeyDown(Enum.KeyCode.S) then wasd -= look end
+                    if UserInputService:IsKeyDown(Enum.KeyCode.D) then wasd += right end
+                    if UserInputService:IsKeyDown(Enum.KeyCode.A) then wasd -= right end
+                    if wasd.Magnitude > 0.01 then dir = wasd.Unit end
                 end
             end
-            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0, 1, 0) end
-            if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0, 1, 0) end
 
-            if dir.Magnitude > 0 then r.CFrame += dir.Unit * (_flySpeed * dt) end
-            r.AssemblyLinearVelocity = Vector3.zero
-            r.Velocity = Vector3.zero
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                dir += Vector3.new(0, 1, 0)
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+                dir -= Vector3.new(0, 1, 0)
+            end
+
+            if _flyBV then
+                if dir.Magnitude > 0.01 then
+                    _flyBV.Velocity = dir.Unit * _flySpeed
+                else
+                    _flyBV.Velocity = Vector3.zero
+                end
+            end
         end)
     end
 })
@@ -767,26 +833,27 @@ Tab_General:Toggle({
         local function ClearESP()
             if _G.__espConn then _G.__espConn:Disconnect(); _G.__espConn = nil end
             for _, d in pairs(_G.__espDrawings or {}) do
-                if d.Box then d.Box:Remove() end
-                if d.Name then d.Name:Remove() end
-                if d.Distance then d.Distance:Remove() end
-                if d.Highlight then d.Highlight:Destroy() end
+                if d.Box then pcall(function() d.Box:Remove() end) end
+                if d.Name then pcall(function() d.Name:Remove() end) end
+                if d.Distance then pcall(function() d.Distance:Remove() end) end
+                if d.Highlight then pcall(function() d.Highlight:Destroy() end) end
             end
             _G.__espDrawings = {}
         end
 
         if Value then
             ClearESP()
+            _G.__espDrawings = _G.__espDrawings or {}
             _G.__espConn = RunService.RenderStepped:Connect(function()
                 local cam = GetCamera()
                 if not cam then return end
                 local allPlayers = Players:GetPlayers()
                 for player, drawings in pairs(_G.__espDrawings) do
                     if not player.Parent or not table.find(allPlayers, player) then
-                        if drawings.Box then drawings.Box:Remove() end
-                        if drawings.Name then drawings.Name:Remove() end
-                        if drawings.Distance then drawings.Distance:Remove() end
-                        if drawings.Highlight then drawings.Highlight:Destroy() end
+                        if drawings.Box then pcall(function() drawings.Box:Remove() end) end
+                        if drawings.Name then pcall(function() drawings.Name:Remove() end) end
+                        if drawings.Distance then pcall(function() drawings.Distance:Remove() end) end
+                        if drawings.Highlight then pcall(function() drawings.Highlight:Destroy() end) end
                         _G.__espDrawings[player] = nil
                     end
                 end
@@ -805,13 +872,15 @@ Tab_General:Toggle({
                                 box.Color = espColor
                                 box.Filled = false
                                 box.Transparency = 1
+                                box.Visible = false
 
                                 local nameText = Drawing.new("Text")
                                 nameText.Size = 16
                                 nameText.Center = true
                                 nameText.Outline = true
                                 nameText.Color = espColor
-                                nameText.Font = 2
+                                                     nameText.Font = 2
+                                nameText.Visible = false
 
                                 local distText = Drawing.new("Text")
                                 distText.Size = 14
@@ -819,6 +888,7 @@ Tab_General:Toggle({
                                 distText.Outline = true
                                 distText.Color = espColor
                                 distText.Font = 2
+                                distText.Visible = false
 
                                 local hl = Instance.new("Highlight")
                                 hl.Name = "__ESP"
@@ -839,48 +909,51 @@ Tab_General:Toggle({
                             end
 
                             local d = _G.__espDrawings[player]
-                            if d.Highlight.Adornee ~= char then
-                                d.Highlight.Adornee = char
-                                d.Highlight.Parent = char
+                            if not d.Highlight or not d.Highlight.Parent then
+                                local hl = Instance.new("Highlight")
+                                hl.Name = "__ESP"
+                                hl.FillColor = espColor
+                                hl.OutlineColor = espColor
+                                hl.FillTransparency = 0.6
+                                hl.OutlineTransparency = 0
+                                hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                                hl.Adornee = char
+                                hl.Parent = char
+                                d.Highlight = hl
                             end
 
-                            local headPos = head.Position + Vector3.new(0, 0.5, 0)
-                            local rootPos = hrp.Position - Vector3.new(0, 3, 0)
-                            local headScreen, headVisible = cam:WorldToViewportPoint(headPos)
-                            local rootScreen, rootVisible = cam:WorldToViewportPoint(rootPos)
+                            local headTop = head.Position + Vector3.new(0, head.Size.Y / 2, 0)
+                            local rootBottom = hrp.Position - Vector3.new(0, 3, 0)
+                            local topScreen, topOn = cam:WorldToViewportPoint(headTop)
+                            local botScreen, botOn = cam:WorldToViewportPoint(rootBottom)
 
-                            if headVisible and rootVisible and headScreen.Z > 0 then
-                                local height = math.abs(rootScreen.Y - headScreen.Y)
-                                local width = height / 2
-                                d.Box.Size = Vector2.new(width, height)
-                                d.Box.Position = Vector2.new(headScreen.X - width / 2, headScreen.Y)
+                            if topOn and botOn and topScreen.Z > 0 and botScreen.Z > 0 then
+                                local h = math.abs(botScreen.Y - topScreen.Y)
+                                local w = h * 0.55
+                                d.Box.Size = Vector2.new(w, h)
+                                d.Box.Position = Vector2.new(topScreen.X - w / 2, topScreen.Y)
                                 d.Box.Visible = true
 
-                                d.Name.Text = player.Name
-                                d.Name.Position = Vector2.new(headScreen.X, headScreen.Y - 20)
+                                d.Name.Text = player.DisplayName
+                                d.Name.Position = Vector2.new(topScreen.X, topScreen.Y - 18)
                                 d.Name.Visible = true
 
-                                local distanceNum = 0
-                                local lpRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-                                if lpRoot then
-                                    distanceNum = math.floor((lpRoot.Position - hrp.Position).Magnitude)
-                                end
-                                d.Distance.Text = "[" .. distanceNum .. "m]"
-                                d.Distance.Position = Vector2.new(headScreen.X, headScreen.Y - 3)
+                                local dist = math.floor((cam.CFrame.Position - hrp.Position).Magnitude)
+                                d.Distance.Text = string.format("[%d studs]", dist)
+                                d.Distance.Position = Vector2.new(topScreen.X, botScreen.Y + 2)
                                 d.Distance.Visible = true
                             else
                                 d.Box.Visible = false
                                 d.Name.Visible = false
                                 d.Distance.Visible = false
                             end
-                        else
+                        elseif _G.__espDrawings[player] then
                             local d = _G.__espDrawings[player]
-                            if d then
-                                d.Box.Visible = false
-                                d.Name.Visible = false
-                                d.Distance.Visible = false
-                                if d.Highlight then d.Highlight.Adornee = nil end
-                            end
+                            if d.Box then pcall(function() d.Box:Remove() end) end
+                            if d.Name then pcall(function() d.Name:Remove() end) end
+                            if d.Distance then pcall(function() d.Distance:Remove() end) end
+                            if d.Highlight then pcall(function() d.Highlight:Destroy() end) end
+                            _G.__espDrawings[player] = nil
                         end
                     end
                 end
@@ -891,539 +964,73 @@ Tab_General:Toggle({
     end
 })
 
--------------------------------------------------------------------------
--- Tab: 次要
--------------------------------------------------------------------------
-local Tabs = {}
-Tabs.MainTab = Window:Tab({ ["Locked"] = false, ["Title"] = " 次要" })
+-- 甩飞
+do
+    local selectedName = nil
+    local dd
 
-Tabs.MainTab:Button({
-    Title = "甩飞全部人",
-    Callback = function()
-        task.spawn(function()
-            for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
-                    powerfulFling(p)
-                    task.wait(0.5)
-                end
-            end
-        end)
-    end
-})
-
-Tabs.MainTab:Toggle({
-    Title = "碰飞",
-    Value = false,
-    Callback = function(state)
-        getgenv().kbTouchFlingOn = state
-        if state then
-            if not getgenv().kbOldFPDH then getgenv().kbOldFPDH = workspace.FallenPartsDestroyHeight end
-            workspace.FallenPartsDestroyHeight = 0/0
-            getgenv().kbTouchFlingThread = task.spawn(function()
-                local movel = 0.1
-                while getgenv().kbTouchFlingOn do
-                    RunService.Heartbeat:Wait()
-                    local c = LocalPlayer.Character
-                    local hrp = c and c:FindFirstChild("HumanoidRootPart")
-                    if hrp then
-                        local vel = hrp.Velocity
-                        hrp.Velocity = vel * 10000 + Vector3.new(0, 10000, 0)
-                        RunService.RenderStepped:Wait()
-                        hrp.Velocity = vel
-                        RunService.Stepped:Wait()
-                        hrp.Velocity = vel + Vector3.new(0, movel, 0)
-                        movel = -movel
-                    end
-                end
-            end)
-        else
-            getgenv().kbTouchFlingOn = false
-            pcall(function() workspace.FallenPartsDestroyHeight = getgenv().kbOldFPDH end)
+    dd = Tab_General:Dropdown({
+        ["Title"] = "选定甩飞玩家",
+        ["Desc"] = "展开选择目标",
+        ["Values"] = getOtherPlayerNames(),
+        ["Value"] = "--",
+        ["Callback"] = function(val)
+            if val and val ~= "--" then selectedName = val else selectedName = nil end
         end
-    end
-})
+    })
+    flingDropdown = dd
 
-Tabs.MainTab:Button({
-    Title = "甩飞最近的人",
-    Callback = function()
-        local nearest = nil
-        local minDist = math.huge
-        local myPos = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character.HumanoidRootPart.Position
-        if not myPos then return end
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
-                local dist = (p.Character.HumanoidRootPart.Position - myPos).Magnitude
-                if dist < minDist then minDist = dist; nearest = p end
-            end
+    Tab_General:Button({
+        ["Title"] = "甩飞选中玩家",
+        ["Desc"] = "对选中玩家执行甩飞",
+        ["Callback"] = function()
+            local target = selectedName and Players:FindFirstChild(selectedName)
+            if target then powerfulFling(target) end
         end
-        if nearest then task.spawn(function() powerfulFling(nearest) end) end
-    end
-})
+    })
 
-flingDropdown = Tabs.MainTab:Dropdown({
-    Title = "选定甩飞玩家",
-    Values = getOtherPlayerNames(),
-    Callback = function(name)
-        if not name or name == "--" then currentFlingTarget = nil; return end
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p.Name == name and p ~= LocalPlayer then
-                currentFlingTarget = p
-                break
-            end
-        end
-    end
-})
-
-Tabs.MainTab:Button({
-    Title = "确定执行甩飞",
-    Callback = function()
-        if currentFlingTarget and currentFlingTarget.Parent then
-            task.spawn(function() powerfulFling(currentFlingTarget) end)
-            currentFlingTarget = nil
-            pcall(function() flingDropdown:Select(nil) end)
-        end
-    end
-})
-
-local loopFlingOn = false
-Tabs.MainTab:Toggle({
-    Title = "循环甩飞",
-    Value = false,
-    Callback = function(state)
-        loopFlingOn = state
-        if state then
-            task.spawn(function()
-                while loopFlingOn do
-                    if currentFlingTarget and currentFlingTarget.Parent and currentFlingTarget.Character then
-                        pcall(function() powerfulFling(currentFlingTarget) end)
-                    end
-                    task.wait(1)
-                end
-            end)
-        end
-    end
-})
-
-Tabs.MainTab:Button({
-    Title = "祖国人汉化",
-    Callback = function()
-        task.spawn(function()
-            loadstring(game:HttpGet("https://raw.githubusercontent.com/kongbaNB/-/refs/heads/main/祖国人汉化"))()
-        end)
-    end
-})
-
-Tabs.MainTab:Button({
-    Title = "飞踢脚本汉化（执行有点慢耐心等待）",
-    Callback = function()
-        task.spawn(function()
-            loadstring(game:HttpGet("https://raw.githubusercontent.com/kongbaNB/-/refs/heads/main/飞踢脚本汉化"))()
-        end)
-    end
-})
-
-Tabs.MainTab:Button({
-    Title = "自瞄",
-    Callback = function()
-        task.spawn(function()
-            loadstring(game:HttpGet("https://raw.githubusercontent.com/kongbaNB/9178/refs/heads/main/自瞄"))()
-        end)
-    end
-})
-
-Tabs.MainTab:Toggle({
-    Title = "防甩飞",
-    Value = false,
-    Callback = function(state)
-        AntiFlingEnabled = state
-        if state then startAntiFling() else stopAntiFling() end
-    end
-})
-
--- 自动交互
-local kbAutoInteract = {
-    On = false,
-    Range = 10,
-    Conn = nil,
-    LastScan = 0,
-    Do = function(self, range)
-        local myChar = LocalPlayer.Character
-        if not myChar then return 0 end
-        local hrp = myChar:FindFirstChild("HumanoidRootPart")
-        if not hrp then return 0 end
-        local myPos = hrp.Position
-        local found = 0
-        for _, obj in ipairs(workspace:GetDescendants()) do
-            if obj:IsA("ProximityPrompt") then
-                local parent = obj.Parent
-                if parent and parent:IsA("BasePart") then
-                    if (parent.Position - myPos).Magnitude <= range then
-                        pcall(function() fireproximityprompt(obj) end)
-                        found = found + 1
-                    end
-                end
-            end
-        end
-        return found
-    end,
-    FullMap = function(self)
-        local myChar = LocalPlayer.Character
-        if not myChar then return end
-        task.spawn(function()
-            local count = 0
-            for _, obj in ipairs(workspace:GetDescendants()) do
-                if obj:IsA("ProximityPrompt") then
-                    pcall(function() fireproximityprompt(obj) end)
-                    count = count + 1
-                    if count % 40 == 0 then task.wait() end
-                end
-            end
-        end)
-    end,
-    Start = function(self)
-        if self.Conn then return end
-        self.LastScan = 0
-        self.Conn = RunService.Heartbeat:Connect(function()
-            local now = tick()
-            if now - self.LastScan < 0.3 then return end
-            self.LastScan = now
-            self:Do(self.Range)
-        end)
-    end,
-    Stop = function(self)
-        if self.Conn then self.Conn:Disconnect() end
-        self.Conn = nil
-    end
-}
-
-Tabs.MainTab:Toggle({
-    Title = "自动交互",
-    Value = false,
-    Callback = function(state)
-        kbAutoInteract.On = state
-        if state then kbAutoInteract:Start() else kbAutoInteract:Stop() end
-    end
-})
-
-Tabs.MainTab:Slider({
-    Title = "交互范围",
-    Value = { Min = 1, Max = 100, Default = 10 },
-    Callback = function(value)
-        kbAutoInteract.Range = value
-    end
-})
-
-Tabs.MainTab:Input({
-    Title = "输入交互范围",
-    Placeholder = "1 - 100",
-    Callback = function(text)
-        local v = tonumber(text)
-        if v then
-            v = math.floor(v)
-            if v > 100 then v = 100 end
-            if v < 1 then v = 1 end
-            kbAutoInteract.Range = v
-        end
-    end
-})
-
-Tabs.MainTab:Button({
-    Title = "全图交互",
-    Callback = function()
-        kbAutoInteract:FullMap()
-    end
-})
-
--- 变身伪装
-local activeImpersonateClone = nil
-local impersonateHeartbeat = nil
-local impersonateRealChar = nil
-
-local function resetImpersonate()
-    if impersonateHeartbeat then impersonateHeartbeat:Disconnect(); impersonateHeartbeat = nil end
-    if activeImpersonateClone then activeImpersonateClone:Destroy(); activeImpersonateClone = nil end
-    local realChar = impersonateRealChar
-    if realChar and realChar.Parent then
-        LocalPlayer.Character = realChar
-        local rh = realChar:FindFirstChildOfClass("Humanoid")
-        if rh then rh.PlatformStand = false end
-        Camera.CameraSubject = rh
-        for _, v in ipairs(realChar:GetDescendants()) do
-            if v:IsA("BasePart") or v:IsA("Decal") then v.Transparency = 0 end
-        end
-    end
-    impersonateRealChar = nil
-end
-
-local function startImpersonate(targetName)
-    local target = Players:FindFirstChild(targetName)
-    if not target or not target.Character then return end
-    resetImpersonate()
-    task.wait(0.2)
-    local targetChar = target.Character
-    local realChar = LocalPlayer.Character
-    if not realChar then return end
-    impersonateRealChar = realChar
-    targetChar.Archivable = true
-    local clone = targetChar:Clone()
-    clone.Name = "PossessedClone"
-    clone.Parent = workspace
-    activeImpersonateClone = clone
-    local cloneHum = clone:FindFirstChildOfClass("Humanoid")
-    local cloneRoot = clone:FindFirstChild("HumanoidRootPart")
-    for _, v in ipairs(clone:GetDescendants()) do
-        if v:IsA("SelectionBox") or v:IsA("SelectionSphere") or v:IsA("BoxHandleAdornment") or v:IsA("Highlight") then
-            v:Destroy()
-        end
-    end
-    if cloneRoot then cloneRoot.Transparency = 1 end
-    if cloneHum then
-        cloneHum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
-        cloneHum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
-        cloneHum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
-        cloneHum:SetStateEnabled(Enum.HumanoidStateType.Flying, false)
-        cloneHum:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
-    end
-    for _, v in ipairs(clone:GetDescendants()) do
-        if v:IsA("BodyMover") or v:IsA("LinearVelocity") or v:IsA("VectorForce") or v:IsA("AlignPosition") or v:IsA("AlignOrientation") or v:IsA("Torque") then
-            v:Destroy()
-        end
-    end
-    for _, v in ipairs(realChar:GetDescendants()) do
-        if v:IsA("BasePart") or v:IsA("Decal") then v.Transparency = 1 end
-        if v:IsA("BasePart") then v.CanCollide = false end
-    end
-    LocalPlayer.Character = clone
-    Camera.CameraSubject = cloneHum
-    local animate = clone:FindFirstChild("Animate")
-    if animate then
-        animate.Disabled = true
-        task.wait(0.1)
-        animate.Disabled = false
-    end
-    local realHum = realChar:FindFirstChildOfClass("Humanoid")
-    if realHum then realHum.Died:Connect(function() resetImpersonate() end); realHum.PlatformStand = true end
-    impersonateHeartbeat = RunService.Heartbeat:Connect(function()
-        if clone and clone.Parent and cloneRoot and impersonateRealChar and impersonateRealChar:FindFirstChild("HumanoidRootPart") then
-            local realRoot = impersonateRealChar.HumanoidRootPart
-            realRoot.CFrame = cloneRoot.CFrame
-            realRoot.AssemblyLinearVelocity = Vector3.zero
-            realRoot.AssemblyAngularVelocity = Vector3.zero
-            for _, v in ipairs(impersonateRealChar:GetDescendants()) do
-                if v:IsA("BasePart") then
-                    if v.CanCollide then v.CanCollide = false end
-                    if v.Transparency < 1 then v.Transparency = 1 end
-                elseif v:IsA("Decal") and v.Transparency < 1 then
-                    v.Transparency = 1
-                end
-            end
-        end
+    Players.PlayerAdded:Connect(function() task.wait(0.2); refreshPlayerDropdown(dd) end)
+    Players.PlayerRemoving:Connect(function(p)
+        if p.Name == selectedName then selectedName = nil end
+        task.wait(0.1); refreshPlayerDropdown(dd)
     end)
 end
 
-ImpersonateDropdown = Tabs.MainTab:Dropdown({
-    Title = "选择要伪装成的玩家",
-    Multi = false,
-    Values = getOtherPlayerNames(),
-    Callback = function(value)
-        selectedImpersonateName = value or ""
+-- 防甩飞
+Tab_General:Toggle({
+    ["Title"] = "防甩飞",
+    ["Desc"] = "防止角色被甩飞",
+    ["Callback"] = function(Enabled)
+        AntiFlingEnabled = Enabled
+        if Enabled then startAntiFling() else stopAntiFling() end
     end
 })
 
-Tabs.MainTab:Button({
-    Title = "变身成他人（栽赃）",
-    Callback = function()
-        if selectedImpersonateName ~= "" and selectedImpersonateName ~= "--" and Players:FindFirstChild(selectedImpersonateName) then
-            startImpersonate(selectedImpersonateName)
-        end
+-- 原地旋转
+Tab_General:Toggle({
+    ["Title"] = "原地旋转",
+    ["Desc"] = "开启后角色原地旋转",
+    ["Callback"] = function(Enabled)
+        SpinEnabled = Enabled
+        if Enabled then startSpin() else stopSpin() end
     end
-})
-
-Tabs.MainTab:Button({
-    Title = "取消伪装",
-    Callback = function()
-        resetImpersonate()
-    end
-})
-
--- 灵魂出窍辅助
-local kbSoulOn = false
-local kbSoulNoReturn = false
-local kbSoulOriginCF = nil
-local kbInv1On = false
-local kbInv2On = false
-local kbInvRealChar = nil
-local kbInvFakeChar = nil
-local kbInvOldFPDH = nil
-local kbInvRespawnConn = nil
-local kbInvTrans = {}
-local kbInvToggles = {}
-
-local function kbInvResetTrans()
-    for part, orig in pairs(kbInvTrans) do
-        pcall(function() if part and part.Parent then part.Transparency = orig end end)
-    end
-    kbInvTrans = {}
-end
-
-local function kbInvApplyTrans(c)
-    if not c then return end
-    for _, v in ipairs(c:GetDescendants()) do
-        if v:IsA("BasePart") then
-            if kbInvTrans[v] == nil then kbInvTrans[v] = v.Transparency end
-            v.Transparency = 0.5
-        end
-    end
-end
-
-local function kbInvResetAll()
-    kbSoulOn = false
-    kbSoulOriginCF = nil
-    kbInv1On = false
-    kbInv2On = false
-    if kbInvRespawnConn then pcall(function() kbInvRespawnConn:Disconnect() end); kbInvRespawnConn = nil end
-    kbInvResetTrans()
-    pcall(function() if kbInvFakeChar then kbInvFakeChar:Destroy() end end)
-    kbInvFakeChar = nil
-    kbInvRealChar = nil
-    if kbInvOldFPDH then pcall(function() workspace.FallenPartsDestroyHeight = kbInvOldFPDH end); kbInvOldFPDH = nil end
-end
-
-local function kbInvSetup()
-    if kbInvFakeChar and kbInvFakeChar.Parent then return true end
-    local char = LocalPlayer.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return false end
-    pcall(function() char.Archivable = true end)
-    local ok, clone = pcall(function() return char:Clone() end)
-    if not ok or not clone then return false end
-    kbInvOldFPDH = workspace.FallenPartsDestroyHeight
-    workspace.FallenPartsDestroyHeight = 0/0
-    kbInvRealChar = char
-    clone.Parent = workspace
-    LocalPlayer.Character = clone
-    kbInvFakeChar = clone
-    pcall(function()
-        for _, v in ipairs(clone:GetDescendants()) do
-            if v:IsA("BasePart") or v:IsA("Decal") then v.Transparency = 1 end
-        end
-    end)
-    local hum = clone:FindFirstChildOfClass("Humanoid")
-    if hum then workspace.CurrentCamera.CameraSubject = hum end
-    kbInvRespawnConn = LocalPlayer.CharacterAdded:Connect(function(newChar)
-        local had = kbInvFakeChar ~= nil or kbInvRealChar ~= nil
-        kbInvResetAll()
-        pcall(function()
-            for _, t in pairs(kbInvToggles) do t:Set(false) end
-        end)
-        if had then
-            task.spawn(function()
-                task.wait(0.5)
-                local h = newChar and newChar:FindFirstChildOfClass("Humanoid")
-                if h then workspace.CurrentCamera.CameraSubject = h end
-            end)
-        end
-    end)
-    return true
-end
-
-local function kbInvCheckRestore()
-    if kbSoulOn or kbInv1On or kbInv2On then return end
-    local fake = kbInvFakeChar
-    local real = kbInvRealChar
-    local backCF = nil
-    if fake and fake.Parent then
-        local h = fake:FindFirstChild("HumanoidRootPart")
-        if h then backCF = h.CFrame end
-    end
-    if kbInvRespawnConn then pcall(function() kbInvRespawnConn:Disconnect() end); kbInvRespawnConn = nil end
-    kbInvResetTrans()
-    pcall(function() if fake then fake:Destroy() end end)
-    kbInvFakeChar = nil
-    kbInvRealChar = nil
-    if kbInvOldFPDH then pcall(function() workspace.FallenPartsDestroyHeight = kbInvOldFPDH end); kbInvOldFPDH = nil end
-    if real and real.Parent ~= nil then
-        pcall(function() real.Parent = workspace end)
-        LocalPlayer.Character = real
-        if backCF then pcall(function() real:MoveTo(backCF.Position) end) end
-        local hum = real:FindFirstChildOfClass("Humanoid")
-        if hum then workspace.CurrentCamera.CameraSubject = hum end
-    end
-end
-
--- 灵魂与特效（已并入次要 tab）
-kbInvToggles[1] = Tabs.MainTab:Toggle({
-    Title = "灵魂出窍",
-    Desc = "留下本体在原地",
-    Value = false,
-    Callback = function(state)
-        if state then
-            if not kbInvSetup() then
-                pcall(function() kbInvToggles[1]:Set(false) end)
-                return
-            end
-            kbSoulOn = true
-            kbInvApplyTrans(kbInvFakeChar)
-            local real = kbInvRealChar
-            if real then
-                local hrp = real:FindFirstChild("HumanoidRootPart")
-                if hrp then
-                    kbSoulOriginCF = hrp.CFrame
-                    pcall(function() hrp.Anchored = true end)
-                end
-            end
-        else
-            kbSoulOn = false
-            kbInvResetTrans()
-            local real = kbInvRealChar
-            local originCF = kbSoulOriginCF
-            kbSoulOriginCF = nil
-            if real then
-                local hrp = real:FindFirstChild("HumanoidRootPart")
-                pcall(function() if hrp then hrp.Anchored = false end end)
-            end
-            kbInvCheckRestore()
-            if not kbSoulNoReturn and originCF then
-                pcall(function() if real and real.Parent then real:MoveTo(originCF.Position) end end)
-            end
-        end
-    end,
-})
-
-Tabs.MainTab:Toggle({
-    Title = "灵魂出窍关闭时不回原点",
-    Value = false,
-    Callback = function(state)
-        kbSoulNoReturn = state
-    end,
-})
-
-Tabs.MainTab:Toggle({
-    Title = "原地旋转",
-    Value = false,
-    Callback = function(state)
-        SpinEnabled = state
-        if state then startSpin() else stopSpin() end
-    end,
-})
-
-Tabs.MainTab:Slider({
-    Title = "旋转速度",
-    Value = { Min = 1, Max = 10000, Default = 360 },
-    Callback = function(value)
-        SpinSpeed = value
-    end,
 })
 
 -- 踏空行走
 do
     local airWalkEnabled = false
-    local airWalkLockedY = nil
-    local airWalkPlatform = nil
     local airWalkConn = nil
+    local airWalkPlatform = nil
+    local airWalkLockedY = nil
     local airWalkLastPos = nil
+
     local function destroyAirWalkPlatform()
-        if airWalkPlatform then pcall(function() airWalkPlatform:Destroy() end); airWalkPlatform = nil end
+        if airWalkPlatform then
+            pcall(function() airWalkPlatform:Destroy() end)
+            airWalkPlatform = nil
+        end
     end
+
     local function stopAirWalk()
         airWalkEnabled = false
         if airWalkConn then airWalkConn:Disconnect(); airWalkConn = nil end
@@ -1431,192 +1038,94 @@ do
         airWalkLockedY = nil
         airWalkLastPos = nil
     end
-    Tabs.MainTab:Toggle({
-        Title = "踏空行走",
-        Value = false,
-        Callback = function(state)
-            if not state then
-                stopAirWalk()
-                return
-            end
-            stopAirWalk()
-            local char = LocalPlayer.Character
-            local root = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if not root or not hum then return end
-            airWalkEnabled = true
-            airWalkLockedY = root.Position.Y
-            airWalkConn = RunService.Heartbeat:Connect(function()
-                if not airWalkEnabled then return end
-                local char2 = LocalPlayer.Character
-                local root2 = char2 and char2:FindFirstChild("HumanoidRootPart")
-                if not root2 then destroyAirWalkPlatform(); airWalkLastPos = nil; return end
-                local pos = root2.Position
-                if math.abs(pos.Y - airWalkLockedY) > 3 then destroyAirWalkPlatform(); airWalkLastPos = nil; return end
-                if airWalkLastPos and (Vector2.new(pos.X, pos.Z) - Vector2.new(airWalkLastPos.X, airWalkLastPos.Z)).Magnitude < 0.5 then return end
-                destroyAirWalkPlatform()
-                local platform = Instance.new("Part")
-                platform.Name = "AirWalkPlatform"
-                platform.Size = Vector3.new(6, 1, 6)
-                platform.Anchored = true
-                platform.CanCollide = true
-                platform.Transparency = 0.3
-                platform.CFrame = CFrame.new(Vector3.new(pos.X, airWalkLockedY - 3, pos.Z))
-                platform.Parent = workspace
-                airWalkPlatform = platform
-                airWalkLastPos = pos
-            end)
+
+    local function startAirWalk()
+        stopAirWalk()
+        local char = LocalPlayer.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not root or not hum then return end
+        airWalkEnabled = true
+        airWalkLockedY = root.Position.Y
+        airWalkConn = RunService.Heartbeat:Connect(function()
+            if not airWalkEnabled then return end
+            local char2 = LocalPlayer.Character
+            local root2 = char2 and char2:FindFirstChild("HumanoidRootPart")
+            if not root2 then destroyAirWalkPlatform(); airWalkLastPos = nil; return end
+            local pos = root2.Position
+            if math.abs(pos.Y - airWalkLockedY) > 3 then destroyAirWalkPlatform(); airWalkLastPos = nil; return end
+            if airWalkLastPos and (Vector2.new(pos.X, pos.Z) - Vector2.new(airWalkLastPos.X, airWalkLastPos.Z)).Magnitude < 0.5 then return end
+            destroyAirWalkPlatform()
+            local platform = Instance.new("Part")
+            platform.Name = "AirWalkPlatform"
+            platform.Size = Vector3.new(6, 1, 6)
+            platform.Anchored = true
+            platform.CanCollide = true
+            platform.Transparency = 0.3
+            platform.CFrame = CFrame.new(Vector3.new(pos.X, airWalkLockedY - 3, pos.Z))
+            platform.Parent = workspace
+            airWalkPlatform = platform
+            airWalkLastPos = pos
+        end)
+    end
+
+    Tab_General:Toggle({
+        ["Title"] = "踏空行走",
+        ["Desc"] = "在空中生成落脚平台",
+        ["Value"] = false,
+        ["Callback"] = function(state)
+            if state then startAirWalk() else stopAirWalk() end
         end
     })
 end
 
--- 蓝色边框
+-- 彩色流动边框
 task.spawn(function()
+    local main = nil
     for i = 1, 30 do
         task.wait(0.1)
-        local main = FindMainContainer()
-        if main then
-            if not main:FindFirstChild("JX_BlueBorder") then
-                local stroke = Instance.new("UIStroke")
-                stroke.Name = "JX_BlueBorder"
-                stroke.Color = Color3.fromRGB(0, 170, 255)
-                stroke.Thickness = 1.5
-                stroke.Parent = main
-            end
-            break
-        end
+        main = FindMainContainer()
+        if main then break end
+    end
+    if not main then return end
+
+    local old = main:FindFirstChild("JX_BlueBorder")
+    if old then old:Destroy() end
+
+    local stroke = main:FindFirstChild("JX_RainbowBorder")
+    if not stroke then
+        stroke = Instance.new("UIStroke")
+        stroke.Name = "JX_RainbowBorder"
+        stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        stroke.Thickness = 2
+        stroke.Color = Color3.fromRGB(255, 255, 255)
+        stroke.Transparency = 0
+        stroke.Parent = main
+    end
+
+    local grad = stroke:FindFirstChild("RainbowGradient")
+    if not grad then
+        grad = Instance.new("UIGradient")
+        grad.Name = "RainbowGradient"
+        grad.Parent = stroke
+    end
+
+    grad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 85)),
+        ColorSequenceKeypoint.new(0.20, Color3.fromRGB(255, 170, 0)),
+        ColorSequenceKeypoint.new(0.40, Color3.fromRGB(255, 255, 0)),
+        ColorSequenceKeypoint.new(0.60, Color3.fromRGB(0, 255, 140)),
+        ColorSequenceKeypoint.new(0.80, Color3.fromRGB(0, 170, 255)),
+        ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 85)),
+    })
+
+    while main.Parent and stroke.Parent do
+        local t = tick()
+        grad.Rotation = (t * 120) % 360
+        grad.Offset = Vector2.new((t * 0.35) % 1, 0)
+        RunService.RenderStepped:Wait()
     end
 end)
-
--- 顶栏徽章
-do
-    local TOPBAR_OFFSET_X = 165
-    local TOPBAR_BADGE_H = 22
-
-    local function findTitleBar(container)
-        if Window and Window.UIElements then
-            for _, key in ipairs({ "Topbar", "TopBar", "TitleBar", "Header" }) do
-                local obj = Window.UIElements[key]
-                if obj and obj:IsA("GuiObject") then
-                    return obj
-                end
-            end
-        end
-        for _, d in ipairs(container:GetDescendants()) do
-            if d:IsA("Frame") then
-                local n = string.lower(d.Name)
-                if (n:find("topbar") or n:find("titlebar") or n:find("header"))
-                    and d.AbsoluteSize.Y >= 22 and d.AbsoluteSize.Y <= 75 then
-                    return d
-                end
-            end
-        end
-        return container
-    end
-
-    local function makePill(parent, text, bgColor, textColor, width)
-        local pill = Instance.new("Frame")
-        pill.Name = "TopBadge_" .. text
-        pill.BackgroundColor3 = bgColor
-        pill.BorderSizePixel = 0
-        pill.Size = UDim2.new(0, width, 0, TOPBAR_BADGE_H)
-        pill.Parent = parent
-
-        local corner = Instance.new("UICorner")
-        corner.CornerRadius = UDim.new(1, 0)
-        corner.Parent = pill
-
-        local stroke = Instance.new("UIStroke")
-        stroke.Color = Color3.fromRGB(255, 255, 255)
-        stroke.Transparency = 0.75
-        stroke.Thickness = 1
-        stroke.Parent = pill
-
-        local icon = Instance.new("TextLabel")
-        icon.Name = "Icon"
-        icon.BackgroundTransparency = 1
-        icon.Size = UDim2.new(0, 16, 1, 0)
-        icon.Position = UDim2.new(0, 6, 0, 0)
-        icon.Font = Enum.Font.GothamBold
-        icon.TextSize = 11
-        icon.TextColor3 = textColor
-        icon.Text = "😍"
-        icon.TextXAlignment = Enum.TextXAlignment.Center
-        icon.Parent = pill
-
-        local label = Instance.new("TextLabel")
-        label.Name = "Label"
-        label.BackgroundTransparency = 1
-        label.Size = UDim2.new(1, -24, 1, 0)
-        label.Position = UDim2.new(0, 21, 0, 0)
-        label.Font = Enum.Font.GothamBold
-        label.TextSize = 11
-        label.TextColor3 = textColor
-        label.Text = text
-        label.TextXAlignment = Enum.TextXAlignment.Center
-        label.Parent = pill
-
-        return pill
-    end
-
-    task.spawn(function()
-        local container = nil
-        for _ = 1, 50 do
-            container = FindMainContainer()
-            if container then break end
-            task.wait(0.1)
-        end
-        if not container then return end
-
-        local titleBar = findTitleBar(container)
-
-        if container:FindFirstChild("CustomTopBadges") then
-            container.CustomTopBadges:Destroy()
-        end
-
-        local holder = Instance.new("Frame")
-        holder.Name = "CustomTopBadges"
-        holder.BackgroundTransparency = 1
-        holder.Size = UDim2.new(0, 222, 0, TOPBAR_BADGE_H)
-        holder.ZIndex = 50
-        holder.Parent = container
-
-        local layout = Instance.new("UIListLayout")
-        layout.FillDirection = Enum.FillDirection.Horizontal
-        layout.VerticalAlignment = Enum.VerticalAlignment.Center
-        layout.Padding = UDim.new(0, 6)
-        layout.SortOrder = Enum.SortOrder.LayoutOrder
-        layout.Parent = holder
-
-        local badge1 = makePill(holder, "诞生于2026.12.7", Color3.fromRGB(43, 133, 255), Color3.fromRGB(255, 255, 255), 128)
-        badge1.LayoutOrder = 1
-
-        local badge2 = makePill(holder, "永久免费", Color3.fromRGB(252, 222, 70), Color3.fromRGB(25, 25, 25), 86)
-        badge2.LayoutOrder = 2
-
-        local function updatePos()
-            if not container.Parent or not titleBar.Parent then return end
-            local relX = titleBar.AbsolutePosition.X - container.AbsolutePosition.X
-            local relY = titleBar.AbsolutePosition.Y - container.AbsolutePosition.Y
-            local barH = titleBar.AbsoluteSize.Y
-            holder.Position = UDim2.new(
-                0,
-                relX + TOPBAR_OFFSET_X,
-                0,
-                relY + math.floor((barH - TOPBAR_BADGE_H) / 2)
-            )
-        end
-
-        updatePos()
-
-        task.spawn(function()
-            while holder.Parent and container.Parent do
-                updatePos()
-                task.wait(0.2)
-            end
-        end)
-    end)
-end
 
 -- 玩家下拉框刷新
 task.spawn(function()
