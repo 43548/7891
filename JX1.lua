@@ -39,48 +39,14 @@ do
     Library = res
 end
 
--- 背景图解析
-local BG_URL = "https://beeimg.us.ci/temp/3f44b10eee67a37fb3da7d722ff8beb6.jpeg"
-
-local function ResolveBg(url)
-    if not url or url == "" then return nil end
-    if string.find(url, "rbxassetid://") or string.find(url, "rbxasset://") then
-        return url
-    end
-    if string.find(url, "http") then
-        local ok, body = pcall(function()
-            return game:HttpGet(url)
-        end)
-        if ok and type(body) == "string" and #body > 0 then
-            local name = "jx_bg.jpeg"
-            local wrote = pcall(function()
-                writefile(name, body)
-            end)
-            if wrote then
-                local ok2, asset = pcall(function()
-                    return getcustomasset(name)
-                end)
-                if ok2 and asset then
-                    return asset
-                end
-            end
-        end
-    end
-    return nil
-end
-
-local BG_ASSET = ResolveBg(BG_URL)
-warn("[JX] BG_ASSET =", tostring(BG_ASSET))
-
--- 创建窗口
+-- 创建窗口（底图改用代码直接绘制，避免图床链接失效与卡顿）
 Window = Library:CreateWindow({
     ["Folder"] = "MyTestHub",
     ["Title"] = "JX Hub",
     ["Author"] = "作者：无解",
     ["Icon"] = "rbxassetid://7734068321",
     HideSearchBar = false,
-    ["Background"] = BG_ASSET,
-    BackgroundImageTransparency = 0.25,
+    BackgroundImageTransparency = 1,
     User = {
         Enabled = true,
         Anonymous = false,
@@ -111,12 +77,8 @@ local function FindMainContainer()
     return container
 end
 
--- 底图兜底
+-- 底图兜底：纯代码绘制黑底「JX脚本」发光字
 task.spawn(function()
-    if not BG_ASSET then
-        warn("[JX] BG_ASSET 为 nil，底图未插入")
-        return
-    end
     local container = nil
     for i = 1, 40 do
         container = FindMainContainer()
@@ -124,17 +86,17 @@ task.spawn(function()
         task.wait(0.1)
     end
     if not container then return end
-    if container:FindFirstChild("JX_Background") then return end
 
-    local bg = Instance.new("ImageLabel")
+    local oldBg = container:FindFirstChild("JX_Background")
+    if oldBg then oldBg:Destroy() end
+
+    local bg = Instance.new("Frame")
     bg.Name = "JX_Background"
-    bg.Image = BG_ASSET
-    bg.BackgroundTransparency = 1
-    bg.ImageTransparency = 0
+    bg.BackgroundColor3 = Color3.fromRGB(7, 8, 10)
+    bg.BorderSizePixel = 0
     bg.Size = UDim2.fromScale(1, 1)
     bg.Position = UDim2.fromScale(0, 0)
     bg.ZIndex = 0
-    bg.ScaleType = Enum.ScaleType.Crop
     bg.ClipsDescendants = true
     bg.Parent = container
 
@@ -143,15 +105,58 @@ task.spawn(function()
     bgCorner.CornerRadius = mainCorner and mainCorner.CornerRadius or UDim.new(0, 10)
     bgCorner.Parent = bg
 
+    local title = Instance.new("TextLabel")
+    title.Name = "Title"
+    title.BackgroundTransparency = 1
+    title.AnchorPoint = Vector2.new(0.5, 0.5)
+    title.Position = UDim2.fromScale(0.5, 0.44)
+    title.Size = UDim2.fromScale(0.9, 0.28)
+    title.Font = Enum.Font.GothamBlack
+    title.Text = "JX脚本"
+    title.TextSize = 58
+    title.TextColor3 = Color3.fromRGB(235, 245, 255)
+    title.ZIndex = 1
+    title.Parent = bg
+
+    local titleGrad = Instance.new("UIGradient")
+    titleGrad.Rotation = 90
+    titleGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 255, 255)),
+        ColorSequenceKeypoint.new(0.45, Color3.fromRGB(185, 220, 255)),
+        ColorSequenceKeypoint.new(0.70, Color3.fromRGB(110, 165, 230)),
+        ColorSequenceKeypoint.new(1.00, Color3.fromRGB(210, 235, 255)),
+    })
+    titleGrad.Parent = title
+
+    local titleStroke = Instance.new("UIStroke")
+    titleStroke.Color = Color3.fromRGB(110, 185, 255)
+    titleStroke.Thickness = 2
+    titleStroke.Transparency = 0.15
+    titleStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    titleStroke.Parent = title
+
+    local sub = Instance.new("TextLabel")
+    sub.Name = "SubTitle"
+    sub.BackgroundTransparency = 1
+    sub.AnchorPoint = Vector2.new(0.5, 0.5)
+    sub.Position = UDim2.fromScale(0.5, 0.63)
+    sub.Size = UDim2.fromScale(0.9, 0.1)
+    sub.Font = Enum.Font.GothamMedium
+    sub.Text = "科技不是高高在上还是服务于人民"
+    sub.TextSize = 18
+    sub.TextColor3 = Color3.fromRGB(225, 235, 245)
+    sub.ZIndex = 1
+    sub.Parent = bg
+
     for _, desc in ipairs(container:GetDescendants()) do
-        if desc ~= bg and desc:IsA("GuiObject") then
+        if desc ~= bg and not desc:IsDescendantOf(bg) and desc:IsA("GuiObject") then
             if desc.ZIndex < 1 then desc.ZIndex = 1 end
             if desc:IsA("Frame") or desc:IsA("CanvasGroup") then
                 local s = desc.AbsoluteSize
                 local m = container.AbsoluteSize
                 if m.X > 0 and m.Y > 0 and s.X > m.X * 0.35 and s.Y > m.Y * 0.35 then
-                    if desc.BackgroundTransparency < 0.2 then
-                        desc.BackgroundTransparency = 0.25
+                    if desc.BackgroundTransparency < 0.5 then
+                        desc.BackgroundTransparency = 0.55
                     end
                 end
             end
@@ -502,7 +507,7 @@ Tab_General:Toggle({
     end
 })
 
--- 飞行功能（重写版）：用 BodyVelocity 抵消重力，静止时锁定悬停不掉落
+-- 飞行功能（重写版）：BodyVelocity 抵消重力，悬停不掉落
 local _flySpeed = 5
 local _flyConn = nil
 local _flyBV = nil
@@ -869,7 +874,7 @@ Tab_General:Toggle({
                             if not _G.__espDrawings[player] then
                                 local box = Drawing.new("Square")
                                 box.Thickness = 1.5
-                                box.Color = espColor
+                                                box.Color = espColor
                                 box.Filled = false
                                 box.Transparency = 1
                                 box.Visible = false
@@ -879,7 +884,7 @@ Tab_General:Toggle({
                                 nameText.Center = true
                                 nameText.Outline = true
                                 nameText.Color = espColor
-                                                     nameText.Font = 2
+                                nameText.Font = 2
                                 nameText.Visible = false
 
                                 local distText = Drawing.new("Text")
@@ -1079,7 +1084,7 @@ do
     })
 end
 
--- 彩色流动边框
+-- 彩色流动边框（低速低频更新，避免卡顿）
 task.spawn(function()
     local main = nil
     for i = 1, 30 do
@@ -1097,7 +1102,7 @@ task.spawn(function()
         stroke = Instance.new("UIStroke")
         stroke.Name = "JX_RainbowBorder"
         stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        stroke.Thickness = 2
+        stroke.Thickness = 1.5
         stroke.Color = Color3.fromRGB(255, 255, 255)
         stroke.Transparency = 0
         stroke.Parent = main
@@ -1121,9 +1126,9 @@ task.spawn(function()
 
     while main.Parent and stroke.Parent do
         local t = tick()
-        grad.Rotation = (t * 120) % 360
-        grad.Offset = Vector2.new((t * 0.35) % 1, 0)
-        RunService.RenderStepped:Wait()
+        grad.Rotation = (t * 35) % 360
+        grad.Offset = Vector2.new((t * 0.08) % 1, 0)
+        task.wait(0.08)
     end
 end)
 
